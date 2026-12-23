@@ -2,6 +2,7 @@ import { channel, join } from "./document_socket";
 import { quill, Delta } from "./quill";
 import { clientId } from "./identity";
 import { onArrival, showCursor, transformCursors, transformRange } from "./people";
+import { syncTitle } from "./title";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { emojify } from "node-emoji";
@@ -140,7 +141,8 @@ channel.on("cursor", receiveCursor);
 join.receive("ok", () => {
   channel
     .push("sync", { revision: currentRevision })
-    .receive("ok", ({ operations }) => {
+    .receive("ok", ({ title, operations }) => {
+      syncTitle(title);
       operations.forEach(receive);
       send();
       sendCursor();

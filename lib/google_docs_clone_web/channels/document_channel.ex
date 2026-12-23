@@ -6,6 +6,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   alias GoogleDocsCloneWeb.Presence
 
   @max_name_length 40
+  @max_title_length 200
 
   @impl true
   def join("document:" <> _id, %{"client_id" => client_id, "name" => name}, socket)
@@ -57,7 +58,15 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   def handle_in("sync", %{"revision" => revision}, socket)
       when is_integer(revision) and revision >= 0 do
     "document:" <> doc_id = socket.topic
-    {:reply, {:ok, %{operations: DocumentServer.operations_since(doc_id, revision)}}, socket}
+    {:ok, %{title: title}} = DocumentServer.snapshot(doc_id)
+    operations = DocumentServer.operations_since(doc_id, revision)
+    {:reply, {:ok, %{title: title, operations: operations}}, socket}
+  end
+
+  def handle_in("title", %{"title" => title}, socket) when is_binary(title) do
+    "document:" <> doc_id = socket.topic
+    :ok = DocumentServer.set_title(doc_id, String.slice(title, 0, @max_title_length))
+    {:reply, :ok, socket}
   end
 
   # `revision` tells other clients which version of the document `range` refers to.

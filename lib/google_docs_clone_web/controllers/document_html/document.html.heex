@@ -2,8 +2,20 @@
   Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
 </div>
 
-<ul id="people" aria-label="People in this document" class="flex flex-wrap justify-end gap-x-4 gap-y-1 min-h-9 px-4 pt-4 text-sm">
-</ul>
+<header class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4">
+  <a href={~p"/"} class="text-sm text-slate-600 hover:underline">All documents</a>
+  <input
+    id="title"
+    value={@title}
+    placeholder={Documents.display_title("")}
+    aria-label="Document title"
+    maxlength="200"
+    autocomplete="off"
+    class="min-w-40 flex-1 rounded-md px-2 py-1 text-lg font-medium placeholder:text-slate-500 hover:bg-slate-100"
+  />
+  <ul id="people" aria-label="People in this document" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+  </ul>
+</header>
 
 <div class="p-4 w-full gap-1 h-screen grid grid-cols-2">
   <div>
@@ -17,4 +29,6 @@
     document_content: "<%= @content %>",
     revision: <%= @revision %>,
   };
+</script>
+<script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
 </script>

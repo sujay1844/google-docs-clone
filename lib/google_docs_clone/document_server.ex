@@ -56,7 +56,16 @@ defmodule GoogleDocsClone.DocumentServer do
     |> Enum.map(&%{delta: Jason.decode!(&1.delta), revision: &1.revision, id: &1.op_id})
   end
 
-  @spec snapshot(String.t()) :: {:ok, %{content: String.t(), revision: non_neg_integer()}}
+  @doc "Rename a document and broadcast the new title. The last write wins."
+  @spec set_title(String.t(), String.t()) :: :ok
+  def set_title(id, title) do
+    with {:ok, _pid} <- ensure_started(id) do
+      GenServer.call(via(id), {:set_title, title})
+    end
+  end
+
+  @spec snapshot(String.t()) ::
+          {:ok, %{title: String.t(), content: String.t(), revision: non_neg_integer()}}
   def snapshot(id) do
     with {:ok, _pid} <- ensure_started(id) do
       GenServer.call(via(id), :snapshot)
@@ -78,7 +87,7 @@ defmodule GoogleDocsClone.DocumentServer do
   @impl true
   def init(id) do
     doc = load_or_create(id)
-    state = %{id: id, content: doc.content, revision: doc.revision || 0}
+    state = %{id: id, title: doc.title, content: doc.content, revision: doc.revision || 0}
     {:ok, state, @idle_timeout}
   end
 
@@ -99,8 +108,14 @@ defmodule GoogleDocsClone.DocumentServer do
     end
   end
 
+  def handle_call({:set_title, title}, _from, state) do
+    update_document(state.id, title: title)
+    Endpoint.broadcast("document:" <> state.id, "title", %{title: title})
+    {:reply, :ok, %{state | title: title}, @idle_timeout}
+  end
+
   def handle_call(:snapshot, _from, state) do
-    {:reply, {:ok, %{content: state.content, revision: state.revision}}, state, @idle_timeout}
+    {:reply, {:ok, Map.take(state, [:title, :content, :revision])}, state, @idle_timeout}
   end
 
   @impl true
@@ -115,8 +130,7 @@ defmodule GoogleDocsClone.DocumentServer do
       new_revision = state.revision + 1
 
       Repo.transaction(fn ->
-        from(d in Documents, where: d.id == ^state.id)
-        |> Repo.update_all(set: [content: new_content, revision: new_revision])
+        update_document(state.id, content: new_content, revision: new_revision)
 
         Operations.changeset(%Operations{}, %{
           document_id: state.id,
@@ -140,6 +154,11 @@ defmodule GoogleDocsClone.DocumentServer do
         Logger.error("Failed to apply delta on #{state.id}: #{Exception.message(e)}")
         {:reply, {:error, :apply_failed}, state, @idle_timeout}
     end
+  end
+
+  defp update_document(id, changes) do
+    from(d in Documents, where: d.id == ^id)
+    |> Repo.update_all(set: [updated_at: DateTime.utc_now(:second)] ++ changes)
   end
 
   defp load_or_create(id) do

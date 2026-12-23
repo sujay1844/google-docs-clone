@@ -23,6 +23,7 @@ defmodule GoogleDocsCloneWeb.Router do
   scope "/document", GoogleDocsCloneWeb do
     pipe_through :browser
 
+    post "/", DocumentController, :create
     get "/:id", DocumentController, :show
   end
 

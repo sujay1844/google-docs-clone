@@ -8,7 +8,9 @@ defmodule GoogleDocsCloneWeb.Endpoint do
     store: :cookie,
     key: "_google_docs_clone_key",
     signing_salt: "5o95TFUN",
-    same_site: "Lax"
+    same_site: "Lax",
+    # Keep the list of recent documents for a year.
+    max_age: 60 * 60 * 24 * 365
   ]
 
   socket "/live", Phoenix.LiveView.Socket,
