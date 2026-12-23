@@ -47,7 +47,27 @@ To start your Phoenix server locally, you need to have Elixir, Erlang and Node.j
 - `mix test` runs the server tests
 - `cd e2e && npm ci && npm test` runs the browser tests in Chrome against a server on port 4000 (set `BASE_URL` to change it)
 
-Ready to run in production? [Check the deployment guides](https://hexdocs.pm/phoenix/deployment.html).
+# Deploying to Fly.io
+
+The app runs on one small machine that sleeps when nobody is connected. [Litestream](https://litestream.io) copies every change to a storage bucket, and a machine with an empty disk starts from that copy. Never run two machines, because each would have its own documents and they would overwrite each other's backups.
+
+1. Create a [Cloudflare R2](https://developers.cloudflare.com/r2/) bucket, and an API token that can read and write objects in it.
+2. [Install `flyctl`](https://fly.io/docs/flyctl/install/) and run `fly auth login`.
+3. Choose a name for the app and use it in `fly.toml`, for both `app` and `PHX_HOST`.
+4. Create the app with `fly apps create <name>`.
+5. Run `fly secrets import --stage`, paste these lines with your values, and press Ctrl-D:
+
+   ```
+   SECRET_KEY_BASE=<output of openssl rand -hex 64>
+   BACKUP_BUCKET=<bucket name>
+   BACKUP_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+   LITESTREAM_ACCESS_KEY_ID=<from the API token>
+   LITESTREAM_SECRET_ACCESS_KEY=<from the API token>
+   ```
+
+6. Run `fly deploy --ha=false`, now and whenever you want to publish changes.
+
+Without `BACKUP_BUCKET`, the app runs without backups and says so in its logs.
 
 # Further improvements
 

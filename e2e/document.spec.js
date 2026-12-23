@@ -143,3 +143,12 @@ test("edits made while disconnected survive a reconnect", async ({ context }) =>
 
   await expectConverged(context, [page, peer], "before ", "peer ", "offline ");
 });
+
+test("other websites cannot open live connections", async ({ request, baseURL }) => {
+  const connectFrom = async (origin) => {
+    const response = await request.get("/socket/websocket?vsn=2.0.0", { headers: { origin } });
+    return response.status();
+  };
+  expect(await connectFrom("https://other.example")).toBe(403);
+  expect(await connectFrom(baseURL)).not.toBe(403);
+});

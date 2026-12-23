@@ -1,0 +1,13 @@
+# Credentials come from LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY.
+snapshot:
+  interval: 24h
+  retention: 168h # The database can be restored to any point in the last week
+
+dbs:
+  - path: ${DATABASE_PATH}
+    replica:
+      type: s3
+      endpoint: ${BACKUP_ENDPOINT}
+      bucket: ${BACKUP_BUCKET}
+      path: google_docs_clone
+      region: auto
