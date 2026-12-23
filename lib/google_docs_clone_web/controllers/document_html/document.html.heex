@@ -1,5 +1,9 @@
 <link href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.bubble.css" rel="stylesheet" />
 
+<div id="save-error" role="alert" hidden class="p-4 bg-red-100 text-red-900">
+  Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
+</div>
+
 <div class="p-4 w-full gap-1 h-screen grid grid-cols-2">
   <div>
     <div id="editor" class="p-6 bg-slate-100" />
@@ -9,7 +13,7 @@
 <script>
   window.props = {
     document_id: "<%= @id %>",
-    document_content: atob("<%= @content %>"),
+    document_content: "<%= @content %>",
     revision: <%= @revision %>,
   };
 </script>

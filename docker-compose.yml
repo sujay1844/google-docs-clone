@@ -3,3 +3,10 @@ services:
     build: .
     ports:
       - "4000:4000"
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?See Getting Started in the README}
+    volumes:
+      - data:/data
+
+volumes:
+  data:

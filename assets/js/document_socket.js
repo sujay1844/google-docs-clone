@@ -6,7 +6,7 @@ socket.connect();
 const id = window.props.document_id;
 const channel = socket.channel("document:" + id, {});
 
-channel
+const join = channel
   .join()
   .receive("ok", (resp) => {
     console.log("Joined successfully", resp);
@@ -15,4 +15,4 @@ channel
     console.log("Unable to join", resp);
   });
 
-export { channel };
+export { channel, join };

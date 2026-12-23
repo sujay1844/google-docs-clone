@@ -7,15 +7,17 @@ defmodule GoogleDocsClone.Operations do
 
     field :revision, :integer
     field :delta, :string
+    field :op_id, :string
 
     timestamps(type: :utc_datetime)
   end
 
   def changeset(operation, params \\ %{}) do
     operation
-    |> cast(params, [:document_id, :revision, :delta])
+    |> cast(params, [:document_id, :revision, :delta, :op_id])
     |> validate_required([:document_id, :revision, :delta])
     |> foreign_key_constraint(:document_id)
     |> unique_constraint([:document_id, :revision])
+    |> unique_constraint([:document_id, :op_id])
   end
 end

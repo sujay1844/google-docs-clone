@@ -29,15 +29,23 @@ Operational Transformation (OT) is a foundational technique for maintaining cons
 If you have docker installed, you can run the following command to start the server:
 
 ```bash
-docker-compose up
+echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" > .env   # first time only
+docker compose up --build
 ```
+
+Documents are kept in the `data` volume.
 
 Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
 
-To start your Phoenix server locally, you need to have Elixir and Erlang installed. You can follow the instructions [here](https://elixir-lang.org/install.html).
+To start your Phoenix server locally, you need to have Elixir, Erlang and Node.js installed. You can follow the Elixir instructions [here](https://elixir-lang.org/install.html).
 
 - Run `mix setup` to install and setup dependencies
 - Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+
+# Tests
+
+- `mix test` runs the server tests
+- `cd e2e && npm ci && npm test` runs the browser tests in Chrome against a server on port 4000 (set `BASE_URL` to change it)
 
 Ready to run in production? [Check the deployment guides](https://hexdocs.pm/phoenix/deployment.html).
 

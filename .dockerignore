@@ -1,0 +1,10 @@
+.git
+.github
+.env
+_build
+deps
+e2e
+assets/node_modules
+priv/static/assets
+*.db
+*.db-*

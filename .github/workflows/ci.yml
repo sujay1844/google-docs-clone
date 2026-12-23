@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.18"
+          otp-version: "28"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-1.18-28-${{ hashFiles('mix.lock') }}
+      - run: mix deps.get
+      - run: mix test
+
+  # Tests the Docker image in a real browser, so it also catches build breakage.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" > .env
+      - run: docker compose up --build --detach
+      - run: curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors localhost:4000/ping
+      - run: npm ci
+        working-directory: e2e
+      - run: npm test
+        working-directory: e2e
+      - run: docker compose logs
+        if: failure()

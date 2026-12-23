@@ -34,6 +34,11 @@ google_docs_clone-*.tar
 # In case you use Node.js/npm, you want to ignore these.
 npm-debug.log
 /assets/node_modules/
+/e2e/node_modules/
+/e2e/test-results/
+
+# Local secrets for docker compose
+.env
 
 # Database files
 *.db
