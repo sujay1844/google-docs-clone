@@ -17,16 +17,39 @@ jobs:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          elixir-version: "1.18"
-          otp-version: "28"
+          elixir-version: "1.20"
+          otp-version: "29"
       - uses: actions/cache@v6
         with:
           path: |
             deps
             _build
-          key: mix-${{ runner.os }}-1.18-28-${{ hashFiles('mix.lock') }}
+          key: mix-${{ runner.os }}-1.20-29-${{ hashFiles('mix.lock') }}
       - run: mix deps.get
+      - run: mix deps.unlock --check-unused
+      - run: mix compile --warnings-as-errors
       - run: mix test
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.20"
+          otp-version: "29"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: mix deps.get
+      - run: mix hex.audit
+      # Quill's only advisory is rated low, has no fix, and is in an export feature we don't use.
+      - run: npm audit --audit-level=moderate
+        if: always()
+        working-directory: assets
+      - run: npm audit
+        if: always()
+        working-directory: e2e
 
   # Tests the Docker image in a real browser, so it also catches build breakage.
   e2e:

@@ -17,12 +17,6 @@ config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
   secret_key_base: "KMqQef9fW+3wX5CjZzhgQARp7Gr93CMI7x0lo0aX0adtztXAOWQFx2Snxw5W1bzr",
   server: false
 
-# In test we don't send emails
-config :google_docs_clone, GoogleDocsClone.Mailer, adapter: Swoosh.Adapters.Test
-
-# Disable swoosh api client as it is only required for production adapters
-config :swoosh, :api_client, false
-
 # Print only warnings and errors during test
 config :logger, level: :warning
 
