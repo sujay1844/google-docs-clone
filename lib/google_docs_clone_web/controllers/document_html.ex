@@ -6,5 +6,7 @@ defmodule GoogleDocsCloneWeb.DocumentHTML do
   """
   use GoogleDocsCloneWeb, :html
 
+  alias GoogleDocsClone.Documents
+
   embed_templates "document_html/*"
 end

@@ -1,0 +1,28 @@
+<main class="mx-auto max-w-2xl p-6">
+  <header class="flex flex-wrap items-center justify-between gap-4 py-4">
+    <h1 class="text-2xl font-semibold">Your documents</h1>
+    <.form for={%{}} action={~p"/document"}>
+      <button class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+        New document
+      </button>
+    </.form>
+  </header>
+
+  <p :if={@documents == []} class="py-8 text-slate-600">
+    Documents you open in this browser will be listed here.
+  </p>
+
+  <ul :if={@documents != []} id="documents" class="divide-y divide-slate-200">
+    <li :for={document <- @documents}>
+      <a
+        href={~p"/document/#{document}"}
+        class="flex items-baseline justify-between gap-4 rounded-md px-2 py-3 hover:bg-slate-100"
+      >
+        <span class="truncate">{Documents.display_title(document.title)}</span>
+        <span class="shrink-0 text-sm text-slate-600">
+          Edited {Calendar.strftime(document.updated_at, "%b %-d, %Y")}
+        </span>
+      </a>
+    </li>
+  </ul>
+</main>

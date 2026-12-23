@@ -1,14 +1,37 @@
 defmodule GoogleDocsCloneWeb.DocumentController do
   use GoogleDocsCloneWeb, :controller
-  alias GoogleDocsClone.DocumentServer
+  alias GoogleDocsClone.{Documents, DocumentServer}
+
+  # The list lives in the session cookie, which browsers limit to 4 KB.
+  @max_recent 50
+  @max_recent_id_bytes 40
+
+  def create(conn, _params) do
+    redirect(conn, to: ~p"/document/#{generate_random_string(10)}")
+  end
 
   def show(conn, %{"id" => id}) do
-    {:ok, %{content: content, revision: revision}} = DocumentServer.snapshot(id)
+    {:ok, %{title: title, content: content, revision: revision}} = DocumentServer.snapshot(id)
 
     conn
+    |> remember(id)
     |> assign(:id, id)
+    |> assign(:title, title)
+    |> assign(:page_title, Documents.display_title(title))
     |> assign(:content, Base.encode64(content))
     |> assign(:revision, revision)
     |> render(:document)
+  end
+
+  defp remember(conn, id) when byte_size(id) > @max_recent_id_bytes, do: conn
+
+  defp remember(conn, id) do
+    others = conn |> get_session(:recent_documents, []) |> List.delete(id)
+    put_session(conn, :recent_documents, Enum.take([id | others], @max_recent))
+  end
+
+  defp generate_random_string(length) do
+    chars = ~c"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    for _ <- 1..length, into: "", do: <<Enum.random(chars)>>
   end
 end

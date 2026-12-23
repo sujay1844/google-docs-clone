@@ -152,6 +152,26 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
     refute_push "cursor", _
   end
 
+  test "a title is saved, broadcast and included when syncing", %{
+    sender: sender,
+    doc_id: doc_id,
+    base: base
+  } do
+    ref = push(sender, "title", %{"title" => "Trip plan"})
+    assert_reply ref, :ok
+    assert_broadcast "title", %{title: "Trip plan"}
+    assert Repo.get!(Documents, doc_id).title == "Trip plan"
+
+    ref = push(sender, "sync", %{"revision" => base})
+    assert_reply ref, :ok, %{title: "Trip plan", operations: []}
+  end
+
+  test "long titles are cut", %{sender: sender, doc_id: doc_id} do
+    ref = push(sender, "title", %{"title" => String.duplicate("é", 300)})
+    assert_reply ref, :ok
+    assert Repo.get!(Documents, doc_id).title == String.duplicate("é", 200)
+  end
+
   test "malformed payload pushes an error", %{sender: sender} do
     ref = push(sender, "operation", %{"nope" => true})
     _ = ref
