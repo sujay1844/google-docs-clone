@@ -1,12 +1,15 @@
-import { channel } from "./document_socket";
+import { channel, join } from "./document_socket";
 import { quill, Delta } from "./quill";
+import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { emojify } from "node-emoji";
 
 marked.use({ gfm: true });
 
 const parseMarkdown = (str) =>
-  marked.parse(str.replace(/(:[a-z0-9_+-]+:)/gi, (m) => emojify(m)));
+  DOMPurify.sanitize(
+    marked.parse(str.replace(/(:[a-z0-9_+-]+:)/gi, (m) => emojify(m))),
+  );
 
 const decodeUtf8FromBase64 = (b64) => {
   const binary = atob(b64);
@@ -21,14 +24,21 @@ let currentRevision = window.props.revision;
 let pending = null;     // Delta in flight, awaiting echo from server
 let pendingId = null;   // Server echoes this id back so we can recognize our own op
 let buffer = null;      // Local edits composed since `pending` was sent
+const waiting = new Map(); // Operations received ahead of the next revision
 
 const send = () => {
-  pendingId = newOpId();
+  if (!pending || !channel.canPush()) return;
   channel.push("operation", {
     delta: pending,
     revision: currentRevision,
     id: pendingId,
   });
+};
+
+const setPending = (delta) => {
+  pending = delta;
+  pendingId = delta && newOpId();
+  send();
 };
 
 quill.on("text-change", (delta, _old, source) => {
@@ -37,22 +47,17 @@ quill.on("text-change", (delta, _old, source) => {
   if (pending) {
     buffer = buffer ? buffer.compose(d) : d;
   } else {
-    pending = d;
-    send();
+    setPending(d);
   }
 });
 
-channel.on("operation", ({ delta, revision, id }) => {
+const applyOperation = ({ delta, revision, id }) => {
+  currentRevision = revision;
+
   if (id && id === pendingId) {
-    currentRevision = revision;
-    pendingId = null;
-    if (buffer) {
-      pending = buffer;
-      buffer = null;
-      send();
-    } else {
-      pending = null;
-    }
+    const next = buffer;
+    buffer = null;
+    setPending(next);
     return;
   }
 
@@ -68,11 +73,35 @@ channel.on("operation", ({ delta, revision, id }) => {
     remote = newRemote;
   }
   quill.updateContents(remote, "api");
-  currentRevision = revision;
+};
+
+const receive = (operation) => {
+  if (operation.revision <= currentRevision) return;
+  waiting.set(operation.revision, operation);
+
+  let next;
+  while ((next = waiting.get(currentRevision + 1))) {
+    waiting.delete(next.revision);
+    applyOperation(next);
+  }
+};
+
+channel.on("operation", receive);
+
+// Runs on every (re)join: fetch what we missed, then resend any unconfirmed edit.
+join.receive("ok", () => {
+  channel
+    .push("sync", { revision: currentRevision })
+    .receive("ok", ({ operations }) => {
+      operations.forEach(receive);
+      send();
+    });
 });
 
 channel.on("error", ({ reason }) => {
   console.error("server rejected operation:", reason);
+  quill.disable();
+  document.getElementById("save-error").hidden = false;
 });
 
 const updatePreview = () => {

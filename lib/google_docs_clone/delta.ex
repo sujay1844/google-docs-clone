@@ -8,9 +8,8 @@ defmodule GoogleDocsClone.Delta do
     - `%{"retain" => non_neg_integer}` — keep N characters
     - `%{"delete" => non_neg_integer}` — drop N characters
 
-  Formatting attributes are not supported. Lengths are measured in graphemes,
-  which matches Quill's behavior for the Basic Multilingual Plane and diverges
-  for emoji/surrogate-pair characters — acceptable for an ASCII/BMP document.
+  Formatting attributes and embeds are not supported. Lengths are measured in
+  UTF-16 code units, like JavaScript strings, so they agree with Quill's.
   """
 
   @type op :: %{optional(String.t()) => term()}
@@ -23,31 +22,58 @@ defmodule GoogleDocsClone.Delta do
   @spec wrap([op()]) :: %{required(String.t()) => [op()]}
   def wrap(ops), do: %{"ops" => ops}
 
+  @doc "Whether `delta` contains only the operations supported by this module."
+  @spec valid?(term()) :: boolean()
+  def valid?(%{"ops" => ops}) when is_list(ops), do: Enum.all?(ops, &valid_op?/1)
+  def valid?(_), do: false
+
+  defp valid_op?(%{"insert" => s} = op) when map_size(op) == 1, do: is_binary(s) and s != ""
+
+  defp valid_op?(%{"retain" => n} = op) when map_size(op) == 1, do: is_integer(n) and n > 0
+  defp valid_op?(%{"delete" => n} = op) when map_size(op) == 1, do: is_integer(n) and n > 0
+  defp valid_op?(_), do: false
+
   @spec op_length(op()) :: non_neg_integer()
-  def op_length(%{"insert" => s}) when is_binary(s), do: String.length(s)
+  def op_length(%{"insert" => s}) when is_binary(s), do: s |> to_utf16() |> byte_size() |> div(2)
   def op_length(%{"retain" => n}) when is_integer(n), do: n
   def op_length(%{"delete" => n}) when is_integer(n), do: n
 
   @doc "Apply a delta to a string, returning the resulting string."
   @spec apply(String.t(), delta()) :: String.t()
   def apply(doc, delta) when is_binary(doc) do
-    do_apply(doc, ops(delta), [])
+    doc |> to_utf16() |> do_apply(ops(delta), []) |> from_utf16()
   end
 
   defp do_apply(remaining, [], acc),
     do: IO.iodata_to_binary([Enum.reverse(acc), remaining])
 
   defp do_apply(remaining, [%{"insert" => s} | rest], acc) when is_binary(s),
-    do: do_apply(remaining, rest, [s | acc])
+    do: do_apply(remaining, rest, [to_utf16(s) | acc])
 
   defp do_apply(remaining, [%{"retain" => n} | rest], acc) do
-    {kept, tail} = String.split_at(remaining, n)
+    {kept, tail} = split_units(remaining, n)
     do_apply(tail, rest, [kept | acc])
   end
 
   defp do_apply(remaining, [%{"delete" => n} | rest], acc) do
-    {_dropped, tail} = String.split_at(remaining, n)
+    {_dropped, tail} = split_units(remaining, n)
     do_apply(tail, rest, acc)
+  end
+
+  defp to_utf16(s), do: :unicode.characters_to_binary(s, :utf8, {:utf16, :little})
+
+  defp from_utf16(units) do
+    case :unicode.characters_to_binary(units, {:utf16, :little}, :utf8) do
+      s when is_binary(s) -> s
+      _ -> raise ArgumentError, "delta splits a surrogate pair"
+    end
+  end
+
+  # Splits UTF-16 text after `n` code units, which are two bytes each.
+  defp split_units(units, n) do
+    size = min(n * 2, byte_size(units))
+    <<head::binary-size(size), tail::binary>> = units
+    {head, tail}
   end
 
   @doc """
@@ -68,14 +94,14 @@ defmodule GoogleDocsClone.Delta do
 
   defp do_transform([], [], _priority, acc), do: acc
 
-  defp do_transform([%{"insert" => s} | rest_a], b_ops, true, acc) when is_binary(s),
-    do: do_transform(rest_a, b_ops, true, [%{"retain" => String.length(s)} | acc])
+  defp do_transform([%{"insert" => _} = op_a | rest_a], b_ops, true, acc),
+    do: do_transform(rest_a, b_ops, true, [%{"retain" => op_length(op_a)} | acc])
 
   defp do_transform([%{"insert" => _} | _] = a_ops, [%{"insert" => _} = op_b | rest_b], false, acc),
     do: do_transform(a_ops, rest_b, false, [op_b | acc])
 
-  defp do_transform([%{"insert" => s} | rest_a], b_ops, false, acc) when is_binary(s),
-    do: do_transform(rest_a, b_ops, false, [%{"retain" => String.length(s)} | acc])
+  defp do_transform([%{"insert" => _} = op_a | rest_a], b_ops, false, acc),
+    do: do_transform(rest_a, b_ops, false, [%{"retain" => op_length(op_a)} | acc])
 
   defp do_transform(a_ops, [%{"insert" => _} = op_b | rest_b], priority, acc),
     do: do_transform(a_ops, rest_b, priority, [op_b | acc])
@@ -103,8 +129,10 @@ defmodule GoogleDocsClone.Delta do
   end
 
   defp take(%{"insert" => s}, n) when is_binary(s) do
-    {first, rest} = String.split_at(s, n)
-    {%{"insert" => first}, if(rest == "", do: nil, else: %{"insert" => rest})}
+    {first, rest} = s |> to_utf16() |> split_units(n)
+
+    {%{"insert" => from_utf16(first)},
+     if(rest == "", do: nil, else: %{"insert" => from_utf16(rest)})}
   end
 
   defp take(%{"retain" => total}, n),

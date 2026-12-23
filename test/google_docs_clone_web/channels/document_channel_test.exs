@@ -72,6 +72,49 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
     assert String.contains?(doc.content, "Y")
   end
 
+  test "sync returns the operations after a revision", %{sender: sender, base: base} do
+    for id <- ["op-1", "op-2"] do
+      push(sender, "operation", %{
+        "delta" => %{"ops" => [%{"insert" => id}]},
+        "revision" => base,
+        "id" => id
+      })
+
+      assert_broadcast "operation", %{id: ^id}
+    end
+
+    ref = push(sender, "sync", %{"revision" => base + 1})
+    assert_reply ref, :ok, %{operations: [%{id: "op-2", revision: revision, delta: delta}]}
+    assert revision == base + 2
+    assert delta == %{"ops" => [%{"retain" => 4}, %{"insert" => "op-2"}]}
+  end
+
+  test "a resent operation is applied once", %{sender: sender, doc_id: doc_id, base: base} do
+    payload = %{"delta" => %{"ops" => [%{"insert" => "Hi"}]}, "revision" => base, "id" => "op-1"}
+
+    push(sender, "operation", payload)
+    assert_broadcast "operation", %{id: "op-1"}
+    push(sender, "operation", payload)
+    refute_broadcast "operation", %{id: "op-1"}
+
+    assert Repo.get!(Documents, doc_id).revision == base + 1
+  end
+
+  test "an unsupported delta is rejected without changing the document", %{
+    sender: sender,
+    doc_id: doc_id,
+    base: base
+  } do
+    push(sender, "operation", %{
+      "delta" => %{"ops" => [%{"insert" => %{"image" => "x"}}]},
+      "revision" => base,
+      "id" => "op-1"
+    })
+
+    assert_push "error", %{reason: "invalid_delta", id: "op-1"}
+    assert Repo.get!(Documents, doc_id).revision == base
+  end
+
   test "malformed payload pushes an error", %{sender: sender} do
     ref = push(sender, "operation", %{"nope" => true})
     _ = ref

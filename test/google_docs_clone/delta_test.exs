@@ -12,11 +12,61 @@ defmodule GoogleDocsClone.DeltaTest do
 
       assert Delta.apply("Hello, world!", %{
                "ops" => [%{"retain" => 7}, %{"delete" => 6}]
-             }) == "Hello, !"
+             }) == "Hello, "
     end
 
     test "trailing retain is a no-op" do
       assert Delta.apply("abc", %{"ops" => [%{"retain" => 3}]}) == "abc"
+    end
+  end
+
+  describe "UTF-16 lengths" do
+    test "characters outside the BMP count as two units" do
+      assert Delta.apply("😀abc", %{"ops" => [%{"retain" => 2}, %{"insert" => "X"}]}) == "😀Xabc"
+      assert Delta.apply("a😀b", %{"ops" => [%{"retain" => 1}, %{"delete" => 2}]}) == "ab"
+    end
+
+    test "combining characters count separately" do
+      assert Delta.apply("e\u0301x", %{"ops" => [%{"retain" => 2}, %{"delete" => 1}]}) == "e\u0301"
+    end
+
+    test "transform and compose agree with apply" do
+      a = %{"ops" => [%{"insert" => "😀👩‍👩‍👧"}]}
+      b = %{"ops" => [%{"retain" => 2}, %{"insert" => "é"}, %{"delete" => 2}]}
+
+      assert converges?("😀abc", a, b)
+
+      assert Delta.apply("😀abc", Delta.compose(a, b)) ==
+               Delta.apply(Delta.apply("😀abc", a), b)
+    end
+
+    test "splitting a surrogate pair raises" do
+      assert_raise ArgumentError, fn ->
+        Delta.apply("😀", %{"ops" => [%{"retain" => 1}, %{"insert" => "X"}]})
+      end
+    end
+  end
+
+  describe "valid?/1" do
+    test "accepts text inserts, retains and deletes" do
+      assert Delta.valid?(%{"ops" => [%{"retain" => 1}, %{"insert" => "a"}, %{"delete" => 2}]})
+    end
+
+    test "rejects anything else" do
+      for op <- [
+            %{"insert" => %{"image" => "x"}},
+            %{"insert" => ""},
+            %{"retain" => 1, "attributes" => %{"bold" => true}},
+            %{"retain" => -1},
+            %{"delete" => 0},
+            %{},
+            nil
+          ] do
+        refute Delta.valid?(%{"ops" => [op]})
+      end
+
+      refute Delta.valid?(%{})
+      refute Delta.valid?("nope")
     end
   end
 

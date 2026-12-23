@@ -18,17 +18,8 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
       when is_integer(base) and base >= 0 and is_binary(op_id) do
     "document:" <> doc_id = socket.topic
 
-    case DocumentServer.apply_delta(doc_id, delta, base) do
-      {:ok, transformed, new_revision} ->
-        # Broadcast to *all* subscribers (including sender). The sender recognizes
-        # its own op via `id` and treats it as an ack. Using broadcast for the
-        # sender's path too keeps the ordering of acks and remote ops consistent.
-        broadcast!(socket, "operation", %{
-          delta: transformed,
-          revision: new_revision,
-          id: op_id
-        })
-
+    case DocumentServer.apply_delta(doc_id, op_id, delta, base) do
+      :ok ->
         {:noreply, socket}
 
       {:error, reason} ->
@@ -41,5 +32,12 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   def handle_in("operation", _payload, socket) do
     push(socket, "error", %{reason: "malformed_operation"})
     {:noreply, socket}
+  end
+
+  # Clients call this after every (re)join to fetch operations they missed.
+  def handle_in("sync", %{"revision" => revision}, socket)
+      when is_integer(revision) and revision >= 0 do
+    "document:" <> doc_id = socket.topic
+    {:reply, {:ok, %{operations: DocumentServer.operations_since(doc_id, revision)}}, socket}
   end
 end

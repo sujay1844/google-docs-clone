@@ -3,7 +3,7 @@ defmodule GoogleDocsClone.DocumentServer do
   One GenServer per document. Serializes the read-modify-write cycle for
   applying deltas: load current state, transform the incoming delta against
   any operations newer than the client's base revision, persist the result,
-  bump the revision, return the transformed delta and the new revision.
+  bump the revision, broadcast the transformed delta to everyone on the document.
   """
 
   use GenServer, restart: :transient
@@ -11,7 +11,7 @@ defmodule GoogleDocsClone.DocumentServer do
   import Ecto.Query
 
   alias GoogleDocsClone.{Repo, Documents, Operations, Delta}
-  alias GoogleDocsCloneWeb.DefaultDocumentContent
+  alias GoogleDocsCloneWeb.{DefaultDocumentContent, Endpoint}
 
   @registry GoogleDocsClone.DocumentRegistry
   @supervisor GoogleDocsClone.DocumentSupervisor
@@ -33,13 +33,27 @@ defmodule GoogleDocsClone.DocumentServer do
     }
   end
 
-  @spec apply_delta(String.t(), GoogleDocsClone.Delta.delta(), non_neg_integer()) ::
-          {:ok, map(), non_neg_integer()} | {:error, atom()}
-  def apply_delta(id, delta, base_revision)
+  @doc """
+  Apply a client's delta and broadcast it. Clients resend unconfirmed operations
+  after reconnecting, so an `op_id` that was already applied is ignored.
+  """
+  @spec apply_delta(String.t(), String.t(), term(), non_neg_integer()) :: :ok | {:error, atom()}
+  def apply_delta(id, op_id, delta, base_revision)
       when is_binary(id) and is_integer(base_revision) and base_revision >= 0 do
     with {:ok, _pid} <- ensure_started(id) do
-      GenServer.call(via(id), {:apply_delta, delta, base_revision})
+      GenServer.call(via(id), {:apply_delta, op_id, delta, base_revision})
     end
+  end
+
+  @doc "Operations applied after `revision`, oldest first, in the broadcast format."
+  @spec operations_since(String.t(), non_neg_integer()) :: [map()]
+  def operations_since(id, revision) do
+    from(o in Operations,
+      where: o.document_id == ^id and o.revision > ^revision,
+      order_by: [asc: o.revision]
+    )
+    |> Repo.all()
+    |> Enum.map(&%{delta: Jason.decode!(&1.delta), revision: &1.revision, id: &1.op_id})
   end
 
   @spec snapshot(String.t()) :: {:ok, %{content: String.t(), revision: non_neg_integer()}}
@@ -69,36 +83,19 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   @impl true
-  def handle_call({:apply_delta, _delta, base_revision}, _from, %{revision: rev} = state)
-      when base_revision > rev do
-    {:reply, {:error, :base_revision_in_future}, state, @idle_timeout}
-  end
+  def handle_call({:apply_delta, op_id, delta, base_revision}, _from, state) do
+    cond do
+      base_revision > state.revision ->
+        {:reply, {:error, :base_revision_in_future}, state, @idle_timeout}
 
-  def handle_call({:apply_delta, delta, base_revision}, _from, state) do
-    transformed = transform_against_newer(delta, state.id, base_revision)
+      not Delta.valid?(delta) ->
+        {:reply, {:error, :invalid_delta}, state, @idle_timeout}
 
-    try do
-      new_content = Delta.apply(state.content, transformed)
-      new_revision = state.revision + 1
+      Repo.get_by(Operations, document_id: state.id, op_id: op_id) ->
+        {:reply, :ok, state, @idle_timeout}
 
-      Repo.transaction(fn ->
-        from(d in Documents, where: d.id == ^state.id)
-        |> Repo.update_all(set: [content: new_content, revision: new_revision])
-
-        Operations.changeset(%Operations{}, %{
-          document_id: state.id,
-          revision: new_revision,
-          delta: Jason.encode!(transformed)
-        })
-        |> Repo.insert!()
-      end)
-
-      new_state = %{state | content: new_content, revision: new_revision}
-      {:reply, {:ok, transformed, new_revision}, new_state, @idle_timeout}
-    rescue
-      e ->
-        Logger.error("Failed to apply delta on #{state.id}: #{Exception.message(e)}")
-        {:reply, {:error, :apply_failed}, state, @idle_timeout}
+      true ->
+        commit(op_id, transform_against_newer(delta, state.id, base_revision), state)
     end
   end
 
@@ -111,6 +108,39 @@ defmodule GoogleDocsClone.DocumentServer do
   def handle_info(_msg, state), do: {:noreply, state, @idle_timeout}
 
   ## helpers
+
+  defp commit(op_id, transformed, state) do
+    try do
+      new_content = Delta.apply(state.content, transformed)
+      new_revision = state.revision + 1
+
+      Repo.transaction(fn ->
+        from(d in Documents, where: d.id == ^state.id)
+        |> Repo.update_all(set: [content: new_content, revision: new_revision])
+
+        Operations.changeset(%Operations{}, %{
+          document_id: state.id,
+          revision: new_revision,
+          delta: Jason.encode!(transformed),
+          op_id: op_id
+        })
+        |> Repo.insert!()
+      end)
+
+      # Includes the sender, which recognizes its own `id` and treats it as an ack.
+      Endpoint.broadcast("document:" <> state.id, "operation", %{
+        delta: transformed,
+        revision: new_revision,
+        id: op_id
+      })
+
+      {:reply, :ok, %{state | content: new_content, revision: new_revision}, @idle_timeout}
+    rescue
+      e ->
+        Logger.error("Failed to apply delta on #{state.id}: #{Exception.message(e)}")
+        {:reply, {:error, :apply_failed}, state, @idle_timeout}
+    end
+  end
 
   defp load_or_create(id) do
     case Repo.get(Documents, id) do
@@ -128,15 +158,8 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   defp transform_against_newer(delta, id, base_revision) do
-    from(o in Operations,
-      where: o.document_id == ^id and o.revision > ^base_revision,
-      order_by: [asc: o.revision],
-      select: o.delta
-    )
-    |> Repo.all()
-    |> Enum.reduce(delta, fn old_json, acc ->
-      old = Jason.decode!(old_json)
-      Delta.transform(old, acc, true)
-    end)
+    id
+    |> operations_since(base_revision)
+    |> Enum.reduce(delta, fn %{delta: old}, acc -> Delta.transform(old, acc, true) end)
   end
 end
