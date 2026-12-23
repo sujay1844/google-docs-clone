@@ -1,10 +1,11 @@
 import { Socket } from "phoenix";
+import { clientId, name } from "./identity";
 
 let socket = new Socket("/socket", { params: { token: window.userToken } });
 socket.connect();
 
 const id = window.props.document_id;
-const channel = socket.channel("document:" + id, {});
+const channel = socket.channel("document:" + id, { client_id: clientId, name });
 
 const join = channel
   .join()

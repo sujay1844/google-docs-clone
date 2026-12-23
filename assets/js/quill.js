@@ -1,4 +1,7 @@
 import Quill from "quill";
+import QuillCursors from "quill-cursors";
+
+Quill.register("modules/cursors", QuillCursors);
 
 const Delta = Quill.import("delta");
 
@@ -8,6 +11,7 @@ const quill = new Quill("#editor", {
   formats: [],
   modules: {
     toolbar: [],
+    cursors: { selectionChangeSource: null },
   },
 });
 

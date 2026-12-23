@@ -15,6 +15,7 @@ defmodule GoogleDocsClone.Application do
         skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:google_docs_clone, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: GoogleDocsClone.PubSub},
+      GoogleDocsCloneWeb.Presence,
       {Registry, keys: :unique, name: GoogleDocsClone.DocumentRegistry},
       {DynamicSupervisor, strategy: :one_for_one, name: GoogleDocsClone.DocumentSupervisor},
       # Start to serve requests, typically the last entry

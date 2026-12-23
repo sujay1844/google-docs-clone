@@ -18,7 +18,10 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
     {:ok, _, sender} =
       GoogleDocsCloneWeb.DocumentSocket
       |> socket("user_a", %{})
-      |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id)
+      |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id, %{
+        "client_id" => "client-a",
+        "name" => "Ann"
+      })
 
     %{sender: sender, doc_id: doc_id, base: base}
   end
@@ -113,6 +116,40 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
 
     assert_push "error", %{reason: "invalid_delta", id: "op-1"}
     assert Repo.get!(Documents, doc_id).revision == base
+  end
+
+  test "joining shares who is in the document" do
+    assert_push "presence_state", %{"client-a" => %{metas: [%{name: "Ann", color: 0}]}}
+  end
+
+  test "people in the same document get different colors", %{doc_id: doc_id} do
+    assert_push "presence_state", %{"client-a" => _}
+
+    {:ok, _, _} =
+      GoogleDocsCloneWeb.DocumentSocket
+      |> socket("user_b", %{})
+      |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id, %{
+        "client_id" => "client-b",
+        "name" => "Bob"
+      })
+
+    assert_push "presence_state", %{"client-b" => %{metas: [%{color: 1}]}}
+  end
+
+  test "joining without a name is refused", %{doc_id: doc_id} do
+    assert {:error, %{reason: "client_id_and_name_required"}} =
+             GoogleDocsCloneWeb.DocumentSocket
+             |> socket("user_b", %{})
+             |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id)
+  end
+
+  test "cursor positions are sent to the other clients", %{sender: sender, base: base} do
+    range = %{"index" => 3, "length" => 2}
+    push(sender, "cursor", %{"revision" => base, "range" => range, "extra" => "dropped"})
+
+    assert_broadcast "cursor", cursor
+    assert cursor == %{id: "client-a", revision: base, range: %{index: 3, length: 2}}
+    refute_push "cursor", _
   end
 
   test "malformed payload pushes an error", %{sender: sender} do
