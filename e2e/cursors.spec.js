@@ -217,3 +217,18 @@ test("cursors end up in the right place when everyone types at once", async ({ b
     }
   }).toPass();
 });
+
+test("edits and cursors that arrive during a phone preview are placed right", async ({ browser }) => {
+  const ann = await join(browser, "Ann");
+  await ann.setViewportSize({ width: 375, height: 667 });
+  const bob = await join(browser, "Bob");
+  await placeCursor(bob, 2);
+  await expect.poll(() => textBeforeCursorOf(ann, "Bob")).toBe("# ");
+
+  await ann.locator("#panes label", { hasText: "Preview" }).click();
+  await bob.keyboard.type("Hello ");
+  await expect(ann.locator("#preview")).toContainText("Hello Welcome");
+
+  await ann.locator("#panes label", { hasText: "Edit" }).click();
+  await expect.poll(() => textBeforeCursorOf(ann, "Bob")).toBe("# Hello ");
+});

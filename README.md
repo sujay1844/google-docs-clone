@@ -53,5 +53,4 @@ Ready to run in production? [Check the deployment guides](https://hexdocs.pm/pho
 
 - Add user authentication
 - Implement consistent undo and redo using MVSD(Multi-Version Single-Display)
-- Improve responsiveness on mobile devices
 - Export documents as PDF

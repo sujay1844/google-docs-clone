@@ -17,11 +17,36 @@
   </ul>
 </header>
 
-<div class="p-4 w-full gap-1 h-screen grid grid-cols-2">
-  <div>
-    <div id="editor" class="p-6 bg-slate-100" />
+<div class="group">
+  <fieldset id="panes" class="sticky top-0 z-10 bg-white px-4 py-2 md:hidden">
+    <legend class="sr-only">Show</legend>
+    <div class="grid grid-cols-2 rounded-lg bg-slate-200 p-1 text-center font-medium">
+      <label
+        :for={{pane, label} <- [{"edit", "Edit"}, {"preview", "Preview"}]}
+        class="relative cursor-pointer rounded-md py-2 has-checked:bg-white has-checked:shadow-sm has-focus-visible:outline-2"
+      >
+        <input
+          type="radio"
+          name="pane"
+          id={"show-#{pane}"}
+          value={pane}
+          checked={pane == "edit"}
+          class="sr-only"
+        />
+        {label}
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="p-4 max-md:pt-2 w-full gap-1 min-h-screen grid md:grid-cols-2">
+    <div class="min-w-0 max-md:group-has-[#show-preview:checked]:hidden">
+      <div id="editor" class="p-1 md:p-6 bg-slate-100" />
+    </div>
+    <div
+      id="preview"
+      class="prose min-w-0 p-1 md:p-6 w-full wrap-break-word max-md:prose-table:block max-md:prose-table:overflow-x-auto max-md:group-has-[#show-edit:checked]:hidden"
+    />
   </div>
-  <div id="preview" class="prose p-6 w-full" />
 </div>
 <script>
   window.props = {
