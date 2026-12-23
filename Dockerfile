@@ -4,7 +4,7 @@ WORKDIR /assets
 COPY assets/package.json assets/package-lock.json ./
 RUN npm ci
 
-FROM elixir:1.18
+FROM elixir:1.20
 
 WORKDIR /app
 

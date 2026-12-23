@@ -1,13 +1,15 @@
-@import "tailwindcss/base";
-@import "tailwindcss/components";
-@import "tailwindcss/utilities";
+@import "tailwindcss" source(none);
+@import "../node_modules/quill/dist/quill.bubble.css";
 
-@layer base {
-  #editor *:focus {
-    outline: none;
-  }
+@source "../js";
+@source "../../lib/google_docs_clone_web";
 
-  #editor * {
-    font-size: 1.125rem;
-  }
+@plugin "@tailwindcss/typography";
+
+#editor *:focus {
+  outline: none;
+}
+
+#editor * {
+  font-size: 1.125rem;
 }

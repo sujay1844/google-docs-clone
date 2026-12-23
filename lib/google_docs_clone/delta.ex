@@ -70,11 +70,7 @@ defmodule GoogleDocsClone.Delta do
   end
 
   # Splits UTF-16 text after `n` code units, which are two bytes each.
-  defp split_units(units, n) do
-    size = min(n * 2, byte_size(units))
-    <<head::binary-size(size), tail::binary>> = units
-    {head, tail}
-  end
+  defp split_units(units, n), do: :erlang.split_binary(units, min(n * 2, byte_size(units)))
 
   @doc """
   Transform delta `b` against delta `a`. If `priority` is true, `a` is treated as

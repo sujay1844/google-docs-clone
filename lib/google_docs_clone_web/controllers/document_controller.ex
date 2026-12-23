@@ -6,7 +6,6 @@ defmodule GoogleDocsCloneWeb.DocumentController do
     {:ok, %{content: content, revision: revision}} = DocumentServer.snapshot(id)
 
     conn
-    |> put_layout(false)
     |> assign(:id, id)
     |> assign(:content, Base.encode64(content))
     |> assign(:revision, revision)
