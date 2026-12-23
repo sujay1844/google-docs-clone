@@ -4,6 +4,7 @@ services:
     ports:
       - "4000:4000"
     environment:
+      PHX_HOST: localhost
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?See Getting Started in the README}
     volumes:
       - data:/data

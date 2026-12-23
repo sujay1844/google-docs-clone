@@ -10,9 +10,7 @@ defmodule GoogleDocsClone.Application do
     children = [
       GoogleDocsCloneWeb.Telemetry,
       GoogleDocsClone.Repo,
-      {Ecto.Migrator,
-        repos: Application.fetch_env!(:google_docs_clone, :ecto_repos),
-        skip: skip_migrations?()},
+      {Ecto.Migrator, repos: Application.fetch_env!(:google_docs_clone, :ecto_repos)},
       {DNSCluster, query: Application.get_env(:google_docs_clone, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: GoogleDocsClone.PubSub},
       GoogleDocsCloneWeb.Presence,
@@ -34,10 +32,5 @@ defmodule GoogleDocsClone.Application do
   def config_change(changed, _new, removed) do
     GoogleDocsCloneWeb.Endpoint.config_change(changed, removed)
     :ok
-  end
-
-  defp skip_migrations?() do
-    # By default, sqlite migrations are run when using a release
-    System.get_env("RELEASE_NAME") != nil
   end
 end
