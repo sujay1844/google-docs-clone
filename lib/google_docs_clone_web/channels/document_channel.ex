@@ -3,10 +3,29 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   require Logger
 
   alias GoogleDocsClone.DocumentServer
+  alias GoogleDocsCloneWeb.Presence
+
+  @max_name_length 40
 
   @impl true
-  def join("document:" <> _id, _params, socket) do
-    {:ok, socket}
+  def join("document:" <> _id, %{"client_id" => client_id, "name" => name}, socket)
+      when is_binary(client_id) and is_binary(name) do
+    send(self(), :after_join)
+    {:ok, assign(socket, client_id: client_id, name: String.slice(name, 0, @max_name_length))}
+  end
+
+  def join(_topic, _params, _socket), do: {:error, %{reason: "client_id_and_name_required"}}
+
+  @impl true
+  def handle_info(:after_join, socket) do
+    {:ok, _} =
+      Presence.track(socket, socket.assigns.client_id, %{
+        name: socket.assigns.name,
+        color: free_color(socket)
+      })
+
+    push(socket, "presence_state", Presence.list(socket))
+    {:noreply, socket}
   end
 
   @impl true
@@ -40,4 +59,28 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     "document:" <> doc_id = socket.topic
     {:reply, {:ok, %{operations: DocumentServer.operations_since(doc_id, revision)}}, socket}
   end
+
+  # `revision` tells other clients which version of the document `range` refers to.
+  def handle_in("cursor", %{"revision" => revision, "range" => range}, socket)
+      when is_integer(revision) do
+    broadcast_from!(socket, "cursor", %{
+      id: socket.assigns.client_id,
+      revision: revision,
+      range: cursor_range(range)
+    })
+
+    {:noreply, socket}
+  end
+
+  # The lowest color number nobody else in the document has.
+  defp free_color(socket) do
+    used = for {_, %{metas: metas}} <- Presence.list(socket), %{color: color} <- metas, do: color
+    0 |> Stream.iterate(&(&1 + 1)) |> Enum.find(&(&1 not in used))
+  end
+
+  defp cursor_range(nil), do: nil
+
+  defp cursor_range(%{"index" => index, "length" => length})
+       when is_integer(index) and is_integer(length),
+       do: %{index: index, length: length}
 end

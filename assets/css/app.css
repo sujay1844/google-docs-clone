@@ -13,3 +13,8 @@
 #editor * {
   font-size: 1.125rem;
 }
+
+#editor .ql-cursor-flag,
+#editor .ql-cursor-name {
+  font-size: 0.75rem;
+}
