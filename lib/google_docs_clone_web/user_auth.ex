@@ -1,0 +1,48 @@
+defmodule GoogleDocsCloneWeb.UserAuth do
+  use GoogleDocsCloneWeb, :verified_routes
+
+  import Plug.Conn
+  import Phoenix.Controller
+
+  alias GoogleDocsClone.{Accounts, Documents, DocumentVisit}
+  alias GoogleDocsCloneWeb.Endpoint
+
+  @doc "Logs the user in and adds the documents opened in this browser to their list."
+  def log_in_user(conn, user) do
+    documents = conn |> get_session(:recent_documents, []) |> Documents.list()
+    DocumentVisit.record(user, Enum.map(documents, & &1.id))
+
+    conn
+    |> renew_session()
+    |> put_session(:user_token, Accounts.create_session_token(user))
+    |> redirect(to: ~p"/")
+  end
+
+  def log_out_user(conn) do
+    if user = conn.assigns.current_user do
+      conn |> get_session(:user_token) |> Accounts.delete_session_token()
+      # Open documents reconnect, and then no longer as this user.
+      Endpoint.broadcast(socket_id(user), "disconnect", %{})
+    end
+
+    conn |> renew_session() |> redirect(to: ~p"/")
+  end
+
+  def fetch_current_user(conn, _opts) do
+    assign(conn, :current_user, user_from_session(get_session(conn)))
+  end
+
+  def redirect_if_logged_in(%{assigns: %{current_user: nil}} = conn, _opts), do: conn
+  def redirect_if_logged_in(conn, _opts), do: conn |> redirect(to: ~p"/") |> halt()
+
+  def user_from_session(%{"user_token" => token}), do: Accounts.get_user_by_session_token(token)
+  def user_from_session(_session), do: nil
+
+  def socket_id(user), do: "users_socket:#{user.id}"
+
+  # A new session on every login and logout prevents session fixation.
+  defp renew_session(conn) do
+    delete_csrf_token()
+    conn |> configure_session(renew: true) |> clear_session()
+  end
+end

@@ -18,7 +18,7 @@ defmodule GoogleDocsCloneWeb.Endpoint do
     longpoll: [connect_info: [session: @session_options]]
 
   socket "/socket", GoogleDocsCloneWeb.DocumentSocket,
-    websocket: true,
+    websocket: [connect_info: [session: @session_options]],
     longpoll: false
 
   # Serve at "/" the static files from "priv/static" directory.
@@ -44,6 +44,8 @@ defmodule GoogleDocsCloneWeb.Endpoint do
     param_key: "request_logger",
     cookie_key: "request_logger"
 
+  # Behind a proxy that handles HTTPS, this is what marks cookies as secure.
+  plug Plug.RewriteOn, [:x_forwarded_proto]
   plug Plug.RequestId
   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 

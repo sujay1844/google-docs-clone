@@ -1,8 +1,8 @@
 defmodule GoogleDocsCloneWeb.DocumentController do
   use GoogleDocsCloneWeb, :controller
-  alias GoogleDocsClone.{Documents, DocumentServer}
+  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit}
 
-  # The list lives in the session cookie, which browsers limit to 4 KB.
+  # Without an account, the list lives in the session cookie, which browsers limit to 4 KB.
   @max_recent 50
   @max_recent_id_bytes 40
 
@@ -21,6 +21,11 @@ defmodule GoogleDocsCloneWeb.DocumentController do
     |> assign(:content, Base.encode64(content))
     |> assign(:revision, revision)
     |> render(:document)
+  end
+
+  defp remember(%{assigns: %{current_user: %{} = user}} = conn, id) do
+    DocumentVisit.record(user, [id])
+    conn
   end
 
   defp remember(conn, id) when byte_size(id) > @max_recent_id_bytes, do: conn

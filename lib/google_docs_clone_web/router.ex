@@ -1,12 +1,15 @@
 defmodule GoogleDocsCloneWeb.Router do
   use GoogleDocsCloneWeb, :router
 
+  import GoogleDocsCloneWeb.UserAuth, only: [fetch_current_user: 2, redirect_if_logged_in: 2]
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
     plug :put_root_layout, html: {GoogleDocsCloneWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
+    plug :fetch_current_user
   end
 
   pipeline :api do
@@ -18,6 +21,16 @@ defmodule GoogleDocsCloneWeb.Router do
 
     get "/", PageController, :home
     get "/ping", PageController, :ping
+    delete "/log-out", UserController, :log_out
+  end
+
+  scope "/", GoogleDocsCloneWeb do
+    pipe_through [:browser, :redirect_if_logged_in]
+
+    get "/sign-up", UserController, :new
+    post "/sign-up", UserController, :create
+    get "/log-in", UserController, :log_in_form
+    post "/log-in", UserController, :log_in
   end
 
   scope "/document", GoogleDocsCloneWeb do

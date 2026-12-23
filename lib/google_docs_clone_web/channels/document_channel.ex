@@ -12,7 +12,9 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   def join("document:" <> _id, %{"client_id" => client_id, "name" => name}, socket)
       when is_binary(client_id) and is_binary(name) do
     send(self(), :after_join)
-    {:ok, assign(socket, client_id: client_id, name: String.slice(name, 0, @max_name_length))}
+    user = socket.assigns[:user]
+    name = if user, do: user.name, else: String.slice(name, 0, @max_name_length)
+    {:ok, assign(socket, client_id: client_id, name: name)}
   end
 
   def join(_topic, _params, _socket), do: {:error, %{reason: "client_id_and_name_required"}}

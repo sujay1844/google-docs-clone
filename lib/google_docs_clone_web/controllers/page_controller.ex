@@ -1,10 +1,13 @@
 defmodule GoogleDocsCloneWeb.PageController do
   use GoogleDocsCloneWeb, :controller
 
-  alias GoogleDocsClone.Documents
+  alias GoogleDocsClone.{Documents, DocumentVisit}
 
   def home(conn, _params) do
-    documents = conn |> get_session(:recent_documents, []) |> Documents.list()
+    documents =
+      if user = conn.assigns.current_user,
+        do: DocumentVisit.documents(user),
+        else: conn |> get_session(:recent_documents, []) |> Documents.list()
 
     conn
     # Otherwise the back button shows the list as it was before opening a document.

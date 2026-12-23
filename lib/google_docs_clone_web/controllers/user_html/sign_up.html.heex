@@ -1,0 +1,46 @@
+<main class="mx-auto max-w-sm p-6">
+  <h1 class="py-4 text-2xl font-semibold">Sign up</h1>
+  <.form :let={f} for={@changeset} as={:user} action={~p"/sign-up"} class="space-y-4">
+    <.input
+      name={f[:name].name}
+      value={f[:name].value}
+      errors={f[:name].errors}
+      label="Name"
+      autocomplete="name"
+      maxlength="40"
+      required
+    />
+    <.input
+      name={f[:email].name}
+      value={f[:email].value}
+      errors={f[:email].errors}
+      label="Email"
+      type="email"
+      autocomplete="username"
+      required
+    />
+    <.input
+      name={f[:password].name}
+      errors={f[:password].errors}
+      label="Password"
+      type="password"
+      autocomplete="new-password"
+      minlength="12"
+      required
+    />
+    <.input
+      :if={@invite_required}
+      name={f[:invite_code].name}
+      value={f[:invite_code].value}
+      errors={f[:invite_code].errors}
+      label="Invite code"
+      autocomplete="off"
+      required
+    />
+    <.submit>Sign up</.submit>
+  </.form>
+  <p class="py-4 text-sm text-slate-600">
+    Others see your name when you're in the same document. Already have an account?
+    <a href={~p"/log-in"} class="text-blue-700 underline">Log in</a>
+  </p>
+</main>

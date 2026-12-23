@@ -63,14 +63,21 @@ The app runs on one small machine that sleeps when nobody is connected. [Litestr
    BACKUP_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
    LITESTREAM_ACCESS_KEY_ID=<from the API token>
    LITESTREAM_SECRET_ACCESS_KEY=<from the API token>
+   INVITE_CODE=<a code people need to sign up, or leave this line out to let anyone>
    ```
 
 6. Run `fly deploy --ha=false`, now and whenever you want to publish changes.
 
 Without `BACKUP_BUCKET`, the app runs without backups and says so in its logs.
 
+To reset someone's password, open the site so that the machine is awake, and run:
+
+```bash
+fly ssh console -C "/app/bin/google_docs_clone eval 'GoogleDocsClone.Release.reset_password(\"someone@example.com\")'"
+```
+
 # Further improvements
 
-- Add user authentication
+- Reset passwords by email
 - Implement consistent undo and redo using MVSD(Multi-Version Single-Display)
 - Export documents as PDF

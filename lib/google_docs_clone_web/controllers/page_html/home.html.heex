@@ -1,4 +1,16 @@
 <main class="mx-auto max-w-2xl p-6">
+  <nav aria-label="Account" class="flex items-center justify-end gap-4 text-sm">
+    <%= if @current_user do %>
+      <span class="truncate text-slate-600">{@current_user.name}</span>
+      <.form for={%{}} action={~p"/log-out"} method="delete">
+        <button class="cursor-pointer text-blue-700 hover:underline">Log out</button>
+      </.form>
+    <% else %>
+      <a href={~p"/log-in"} class="text-blue-700 hover:underline">Log in</a>
+      <a href={~p"/sign-up"} class="text-blue-700 hover:underline">Sign up</a>
+    <% end %>
+  </nav>
+
   <header class="flex flex-wrap items-center justify-between gap-4 py-4">
     <h1 class="text-2xl font-semibold">Your documents</h1>
     <.form for={%{}} action={~p"/document"}>
@@ -9,7 +21,7 @@
   </header>
 
   <p :if={@documents == []} class="py-8 text-slate-600">
-    Documents you open in this browser will be listed here.
+    Documents you open{unless @current_user, do: " in this browser"} will be listed here.
   </p>
 
   <ul :if={@documents != []} id="documents" class="divide-y divide-slate-200">
