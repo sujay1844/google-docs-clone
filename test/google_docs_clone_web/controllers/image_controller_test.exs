@@ -1,7 +1,7 @@
 defmodule GoogleDocsCloneWeb.ImageControllerTest do
   use GoogleDocsCloneWeb.ConnCase
 
-  alias GoogleDocsClone.{Accounts, Delta, Documents, Image, Repo, Sharing}
+  alias GoogleDocsClone.{Accounts, Delta, Documents, DocumentServer, Image, Repo, Sharing}
 
   @png <<0x89, "PNG\r\n", 0x1A, "\n", 1, 2, 3>>
 
@@ -50,12 +50,18 @@ defmodule GoogleDocsCloneWeb.ImageControllerTest do
     refute Repo.exists?(Image)
   end
 
-  test "a document has room for 50 MB of pictures" do
+  test "a document has room for 25 MB of pictures" do
     %{id: id} = Documents.create(nil)
     large = @png <> String.duplicate("a", 4_999_000)
-    for _ <- 1..10, do: assert({:ok, _} = Image.create(id, nil, large, {1, 1}))
+    for _ <- 1..5, do: assert({:ok, _} = Image.create(id, nil, large, {1, 1}))
     assert {:error, "This document has no room" <> _} = Image.create(id, nil, large, {1, 1})
     assert {:ok, _} = Image.create(Documents.create(nil).id, nil, large, {1, 1})
+
+    # A picture from elsewhere can make it more.
+    {:ok, other} = Image.create(Documents.create(nil).id, nil, large, {1, 1})
+    paths = for %{id: id} <- Repo.all(Image), do: "/images/" <> id
+    images = for path <- [other | paths], do: %{"insert" => %{"image" => path}}
+    assert images |> Delta.wrap() |> Image.in_document() |> map_size() == 5
   end
 
   test "pictures are deleted with their document, unless a copy has them", %{ann: ann} do
@@ -74,5 +80,17 @@ defmodule GoogleDocsCloneWeb.ImageControllerTest do
     Documents.trash(copy.id)
     Documents.delete(copy.id)
     refute Image.get(Path.basename(shared))
+  end
+
+  test "pictures stay for the history of another document" do
+    [first, second] = for _ <- 1..2, do: Documents.create(nil)
+    {:ok, path} = Image.create(first.id, nil, @png, {1, 1})
+    add = %{"ops" => [%{"insert" => %{"image" => path}}]}
+    :ok = DocumentServer.apply_delta(second.id, "add", add, 0)
+    :ok = DocumentServer.apply_delta(second.id, "remove", %{"ops" => [%{"delete" => 1}]}, 1)
+
+    Documents.trash(first.id)
+    Documents.delete(first.id)
+    assert Image.get(Path.basename(path)).document_id == second.id
   end
 end

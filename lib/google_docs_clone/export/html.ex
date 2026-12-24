@@ -1,12 +1,15 @@
 defmodule GoogleDocsClone.Export.HTML do
   @moduledoc "Documents as HTML, for files and for the previews in the document list."
 
-  alias GoogleDocsClone.Export
+  alias GoogleDocsClone.{Delta, Export}
 
   @style_path Path.join(__DIR__, "document.css")
   @external_resource @style_path
   # The app's stylesheet includes these too.
   @style File.read!(@style_path)
+
+  # A picture can be in a document many times.
+  @max_embedded_bytes 25_000_000
 
   @tags [
     {"bold", "strong"},
@@ -16,15 +19,8 @@ defmodule GoogleDocsClone.Export.HTML do
     {"code", "code"}
   ]
 
-  # The file has everything in it, so that it also works without this app.
   def file(title, delta, images) do
-    delta =
-      Export.map_images(delta, fn url ->
-        case images do
-          %{^url => image} -> "data:#{image.content_type};base64,#{Base.encode64(image.data)}"
-          _ -> url
-        end
-      end)
+    delta = delta |> embed(images) |> Export.link_images(%{})
 
     [
       ~s(<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n),
@@ -34,6 +30,26 @@ defmodule GoogleDocsClone.Export.HTML do
       render(delta),
       "</body>\n</html>\n"
     ]
+  end
+
+  # The file has the pictures in it, so that it also works without this app.
+  defp embed(delta, images) do
+    {ops, _total} =
+      delta
+      |> Delta.ops()
+      |> Enum.map_reduce(0, fn op, total ->
+        with %{"insert" => %{"image" => path}} <- op,
+             %{^path => %{data: data, content_type: type}} <- images,
+             total = total + byte_size(data),
+             true <- total <= @max_embedded_bytes do
+          url = "data:#{type};base64,#{Base.encode64(data)}"
+          {%{op | "insert" => %{"image" => url}}, total}
+        else
+          _ -> {op, total}
+        end
+      end)
+
+    Delta.wrap(ops)
   end
 
   @doc "The document as iodata that's safe to put in a page. Previews are in a link, so they can't have any."

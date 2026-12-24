@@ -81,11 +81,17 @@ defmodule GoogleDocsClone.Documents do
     if Repo.exists?(trashed) do
       DocumentServer.stop(id)
 
-      Repo.transaction(fn ->
-        Image.delete_with_document(id)
-        Repo.delete_all(from o in Operations, where: o.document_id == ^id)
-        Repo.delete_all(trashed)
-      end)
+      # This takes a while, and nobody can save during the transaction.
+      images = Image.other_documents(id)
+
+      Repo.transaction(
+        fn ->
+          Enum.each(images, fn {image, other} -> Image.move(image, other) end)
+          Repo.delete_all(from o in Operations, where: o.document_id == ^id)
+          Repo.delete_all(trashed)
+        end,
+        mode: :immediate
+      )
     end
 
     :ok

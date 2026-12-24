@@ -58,6 +58,20 @@ defmodule GoogleDocsClone.MarkdownTest do
            ]
   end
 
+  test "headings in lists and quotes are headings" do
+    assert [
+             {["Head"], %{"header" => 1}},
+             {["Step"], %{"header" => 2}},
+             {["Note"], %{"header" => 1}}
+           ] =
+             lines("- # Head\n\n1. ## Step\n\n> # Note")
+  end
+
+  test "text that takes forever to convert is kept as it is" do
+    text = String.duplicate("_a**", 5000)
+    assert Markdown.to_delta(text) == Markdown.plain(text)
+  end
+
   test "converts tables" do
     assert [
              {["Name"], %{"table" => head}},
