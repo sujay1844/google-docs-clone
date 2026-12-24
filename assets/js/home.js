@@ -4,6 +4,7 @@ import "./offline";
 import { unsentDocuments } from "./storage";
 
 const SEARCH_DELAY_MS = 200;
+const SENDING_MS = 1000; // Another tab can be about to finish
 const UNITS = [
   ["year", 365 * 24 * 3600],
   ["month", 30 * 24 * 3600],
@@ -48,10 +49,15 @@ form.addEventListener("input", () => {
   clearTimeout(timer);
   timer = setTimeout(search, SEARCH_DELAY_MS);
 });
+const unsent = () => unsentDocuments().catch(() => new Set());
 // Logging out removes everything from this browser.
 document.getElementById("log-out")?.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const { size } = await unsentDocuments().catch(() => new Set());
+  let { size } = await unsent();
+  if (size > 0) {
+    await new Promise((resolve) => setTimeout(resolve, SENDING_MS));
+    ({ size } = await unsent());
+  }
   const what = size === 1 ? "A document has" : `${size} documents have`;
   const warning = `${what} edits that weren't sent yet, and logging out deletes them. Opening a document sends its edits. Log out anyway?`;
   if (size === 0 || confirm(warning)) event.target.submit();
