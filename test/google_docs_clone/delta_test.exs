@@ -42,6 +42,19 @@ defmodule GoogleDocsClone.DeltaTest do
     end
   end
 
+  property "composing many changes is the same as one by one" do
+    check all(
+            document <- document(),
+            a <- change(document),
+            {:ok, after_a} = Delta.apply(document, a),
+            b <- change(after_a),
+            {:ok, after_b} = Delta.apply(after_a, b),
+            c <- change(after_b)
+          ) do
+      assert Delta.apply(document, Delta.compose_all([a, b, c])) == Delta.apply(after_b, c)
+    end
+  end
+
   property "inverting undoes a change" do
     check all(document <- document(), change <- change(document)) do
       {:ok, changed} = Delta.apply(document, change)

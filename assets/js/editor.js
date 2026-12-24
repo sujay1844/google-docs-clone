@@ -1,49 +1,7 @@
 import Delta from "quill-delta";
-import Quill from "quill";
-import QuillCursors from "quill-cursors";
-import { FORMATS, clean, toLink } from "./formats";
+import { FORMATS, clean } from "./formats";
+import Quill from "./quill";
 import { blockShortcuts } from "./shortcuts";
-
-const Embed = Quill.import("blots/embed");
-const Inline = Quill.import("blots/inline");
-const CodeBlock = Quill.import("formats/code-block");
-const Link = Quill.import("formats/link");
-const Table = Quill.import("modules/table");
-
-// Within a line, so that it can be anywhere someone else's edit puts it.
-class Divider extends Embed {
-  static blotName = "divider";
-  static tagName = "span";
-  static className = "divider";
-
-  static value() {
-    return true;
-  }
-}
-
-// Quill evens out rows by adding cells. When people edit a table at the same time, their
-// browsers would keep doing that for each other's cells. Uneven rows are fine.
-class CalmTable extends Table {
-  listenBalanceCells() {}
-}
-
-Quill.register(
-  {
-    "modules/cursors": QuillCursors,
-    "modules/table": CalmTable,
-    "formats/divider": Divider,
-  },
-  true, // Without a warning about replacing the table module
-);
-Link.sanitize = toLink;
-// Someone can format text while someone else makes it a code block. Dropping the format
-// or image here would leave this editor with another document than everyone else.
-CodeBlock.allowedChildren.push(Inline, Embed);
-// Quill would store the language "true" for a line that already is a code block.
-const formatCodeBlock = CodeBlock.prototype.format;
-CodeBlock.prototype.format = function (name, value) {
-  formatCodeBlock.call(this, name, name === "code-block" && value ? "plain" : value);
-};
 
 const insertDivider = () => {
   const { index } = quill.getSelection(true);

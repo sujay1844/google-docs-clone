@@ -38,6 +38,8 @@ defmodule GoogleDocsCloneWeb.Router do
 
     post "/", DocumentController, :create
     get "/:id", DocumentController, :show
+    get "/:id/history", DocumentController, :history
+    post "/:id/restore", DocumentController, :restore
   end
 
   # Other scopes may use custom stacks.

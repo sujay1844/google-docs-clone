@@ -25,6 +25,18 @@ defmodule GoogleDocsCloneWeb.DocumentHTML do
     """
   end
 
+  defp history_json(%{base: base, operations: operations}) do
+    operations =
+      for operation <- operations do
+        operation
+        |> Map.take([:revision, :delta, :user_id, :author])
+        |> Map.put(:at, operation.inserted_at)
+      end
+
+    # Escapes "<", so that no text in a document can end the script.
+    Jason.encode!(%{base: base, operations: operations}, escape: :html_safe)
+  end
+
   defp role_options do
     options_for_select(
       [{"Can view", "viewer"}, {"Can comment", "commenter"}, {"Can edit", "editor"}],

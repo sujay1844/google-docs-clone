@@ -18,6 +18,41 @@ defmodule GoogleDocsCloneWeb.DocumentController do
     end
   end
 
+  def history(conn, %{"id" => id}) do
+    if can_edit?(conn, id) do
+      {:ok, %{title: title}} = DocumentServer.snapshot(id)
+
+      render(conn, :history,
+        page_title: "History of #{Documents.display_title(title)}",
+        id: id,
+        title: title,
+        history: DocumentServer.history(id)
+      )
+    else
+      no_access(conn, id)
+    end
+  end
+
+  # `name` is only for people who aren't logged in.
+  def restore(conn, %{"id" => id, "revision" => revision, "name" => name}) do
+    if can_edit?(conn, id) do
+      user = conn.assigns.current_user
+
+      author =
+        if user,
+          do: %{user_id: user.id, name: user.name},
+          else: %{name: String.slice(name, 0, 40)}
+
+      :ok = DocumentServer.restore(id, String.to_integer(revision), author)
+      redirect(conn, to: ~p"/document/#{id}")
+    else
+      no_access(conn, id)
+    end
+  end
+
+  defp can_edit?(conn, id),
+    do: id |> Sharing.role(conn.assigns.current_user) |> Sharing.can_edit?()
+
   # Doesn't tell whether the document exists.
   defp no_access(conn, id) do
     conn
