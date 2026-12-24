@@ -20,6 +20,14 @@ if System.get_env("PHX_SERVER") do
   config :google_docs_clone, GoogleDocsCloneWeb.Endpoint, server: true
 end
 
+if client_id = System.get_env("GOOGLE_CLIENT_ID") do
+  config :google_docs_clone, :google,
+    client_id: client_id,
+    client_secret: System.fetch_env!("GOOGLE_CLIENT_SECRET"),
+    # The browser tests use a stand-in for Google.
+    base_url: System.get_env("GOOGLE_BASE_URL", "https://accounts.google.com")
+end
+
 if config_env() == :prod do
   database_path =
     System.get_env("DATABASE_PATH") ||

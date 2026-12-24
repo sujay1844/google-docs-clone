@@ -6,8 +6,9 @@
         <button class="cursor-pointer text-blue-700 hover:underline">Log out</button>
       </.form>
     <% else %>
-      <a href={~p"/log-in"} class="text-blue-700 hover:underline">Log in</a>
-      <a href={~p"/sign-up"} class="text-blue-700 hover:underline">Sign up</a>
+      <.form :if={@google_login} for={%{}} action={~p"/log-in"}>
+        <button class="cursor-pointer text-blue-700 hover:underline">Continue with Google</button>
+      </.form>
     <% end %>
   </nav>
 

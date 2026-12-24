@@ -27,10 +27,10 @@ defmodule GoogleDocsCloneWeb.Router do
   scope "/", GoogleDocsCloneWeb do
     pipe_through [:browser, :redirect_if_logged_in]
 
-    get "/sign-up", UserController, :new
-    post "/sign-up", UserController, :create
-    get "/log-in", UserController, :log_in_form
     post "/log-in", UserController, :log_in
+    get "/auth/google/callback", UserController, :google_callback
+    get "/invite", UserController, :invite
+    post "/invite", UserController, :accept_invite
   end
 
   scope "/document", GoogleDocsCloneWeb do

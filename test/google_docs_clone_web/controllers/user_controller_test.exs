@@ -2,85 +2,96 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
   use GoogleDocsCloneWeb.ConnCase
 
   import Ecto.Query
+  import ExUnit.CaptureLog
 
-  alias GoogleDocsClone.{Accounts, DocumentServer, Repo}
+  alias GoogleDocsClone.{Accounts, DocumentServer, FakeGoogle, Repo}
   alias GoogleDocsClone.Accounts.{User, UserToken}
   alias GoogleDocsCloneWeb.{Endpoint, UserAuth}
 
-  @password "correct horse battery"
-  @valid %{"name" => "Ann", "email" => "ann@example.com", "password" => @password}
+  @ann %{"sub" => "1", "email" => "ann@example.com", "name" => "Ann"}
+  @bob %{"sub" => "2", "email" => "bob@example.com", "name" => "Bob"}
 
-  describe "sign up" do
-    test "creates an account and logs in", %{conn: conn} do
-      conn = post(conn, ~p"/sign-up", user: @valid)
-      assert redirected_to(conn) == ~p"/"
-
-      html = conn |> get(~p"/") |> html_response(200)
+  describe "logging in" do
+    test "creates an account the first time and updates it after that", %{conn: conn} do
+      html = conn |> log_in() |> get(~p"/") |> html_response(200)
       assert html =~ "Ann"
       assert html =~ "Log out"
 
-      user = Repo.get_by!(User, email: "ANN@example.com")
-      assert user.hashed_password != @password
+      long_name = String.duplicate("é", 41)
+      log_in(conn, %{@ann | "email" => "new@example.com", "name" => long_name})
+      assert [%{google_id: "1", email: "new@example.com", name: name}] = Repo.all(User)
+      assert name == String.duplicate("é", 40)
+
+      log_in(conn, Map.delete(@bob, "name"))
+      assert Repo.get_by!(User, google_id: "2").name == "bob"
     end
 
-    test "explains what is wrong", %{conn: conn} do
-      user_fixture(@valid)
+    test "asks Google for a name and email, and to come back to the address in use", %{conn: conn} do
+      conn =
+        %{conn | host: "docs.fly.dev"}
+        |> put_req_header("x-forwarded-proto", "https")
+        |> post(~p"/log-in")
 
-      for {changes, error} <- [
-            {%{"name" => " "}, "Name can&#39;t be blank"},
-            {%{"name" => String.duplicate("a", 41)}, "Name is too long"},
-            {%{"email" => "ann"}, "Email must have the @ sign"},
-            {%{"email" => "Ann@Example.com"}, "Email has already been taken"},
-            {%{"password" => "short"}, "Password must have at least 12 characters"},
-            {%{"password" => String.duplicate("é", 40)}, "Password is too long"}
+      assert "https://accounts.google.com/authorize?" <> query = redirected_to(conn)
+
+      assert %{
+               "client_id" => "test",
+               "scope" => "openid email profile",
+               "redirect_uri" => "https://docs.fly.dev/auth/google/callback",
+               "code_challenge_method" => "S256"
+             } = URI.decode_query(query)
+
+      assert [cookie] = get_resp_header(conn, "set-cookie")
+      assert cookie =~ "secure"
+      assert cookie =~ "HttpOnly"
+    end
+
+    test "fails when the response isn't from Google or isn't for this login", %{conn: conn} do
+      in_an_hour = System.os_time(:second) + 3600
+
+      for {claims, key} <- [
+            {%{}, FakeGoogle.new_key()},
+            {%{"aud" => "another-app"}, nil},
+            {%{"iss" => "https://example.com"}, nil},
+            {%{"exp" => in_an_hour - 7200}, nil},
+            {%{"nonce" => "from-another-login"}, nil}
           ] do
-        conn = post(conn, ~p"/sign-up", user: Map.merge(@valid, changes))
-        assert html_response(conn, 422) =~ error
+        assert_fails(fn -> log_in(conn, Map.merge(@ann, claims), key) end)
       end
 
-      assert Repo.aggregate(User, :count) == 1
+      started = post(conn, ~p"/log-in")
+      FakeGoogle.respond_with(@ann)
+      assert_fails(fn -> get(started, ~p"/auth/google/callback?code=code&state=wrong") end)
+      assert_fails(fn -> get(started, ~p"/auth/google/callback") end)
+      assert Repo.all(User) == []
     end
 
-    test "needs the invite code when one is set", %{conn: conn} do
-      Application.put_env(:google_docs_clone, :invite_code, "let-me-in")
-      on_exit(fn -> Application.delete_env(:google_docs_clone, :invite_code) end)
+    test "can't be finished without starting it here", %{conn: conn} do
+      FakeGoogle.respond_with(@ann)
+      conn = get(conn, ~p"/auth/google/callback?code=code&state=x")
+      assert redirected_to(conn) == ~p"/"
+      refute get_session(conn, :user_token)
+    end
 
-      assert conn |> get(~p"/sign-up") |> html_response(200) =~ "Invite code"
-
-      for params <- [@valid, Map.put(@valid, "invite_code", "wrong")] do
-        assert conn |> post(~p"/sign-up", user: params) |> html_response(422) =~
-                 "Invite code is not valid"
-      end
-
-      conn = post(conn, ~p"/sign-up", user: Map.put(@valid, "invite_code", "let-me-in"))
+    test "can be cancelled", %{conn: conn} do
+      conn = conn |> post(~p"/log-in") |> get(~p"/auth/google/callback?error=access_denied")
       assert redirected_to(conn) == ~p"/"
     end
-  end
 
-  describe "log in" do
-    test "works with the right password only", %{conn: conn} do
-      user_fixture(@valid)
-
-      for {email, password} <- [{"ann@example.com", "wrong"}, {"bob@example.com", @password}] do
-        conn = post(conn, ~p"/log-in", user: %{email: email, password: password})
-        assert html_response(conn, 422) =~ "Wrong email or password"
-        refute get_session(conn, :user_token)
-      end
-
-      conn = log_in(conn, "Ann@example.com")
-      assert redirected_to(conn) == ~p"/"
-      assert conn |> get(~p"/log-in") |> redirected_to() == ~p"/"
+    test "is hidden when Google isn't set up", %{conn: conn} do
+      assert conn |> get(~p"/") |> html_response(200) =~ "Continue with Google"
+      put_env(:google, nil)
+      refute conn |> get(~p"/") |> html_response(200) =~ "Continue with Google"
     end
 
     test "starts a new session, so a planted one is useless", %{conn: conn} do
-      user_fixture(@valid)
       conn = conn |> init_test_session(planted: "value") |> log_in()
       refute get_session(conn, :planted)
       assert conn.private.plug_session_info == :renew
+      assert conn |> post(~p"/log-in") |> redirected_to() == ~p"/"
     end
 
     test "expires after 60 days", %{conn: conn} do
-      user_fixture(@valid)
       conn = log_in(conn)
 
       for {days, logged_in?} <- [{59, true}, {61, false}] do
@@ -89,34 +100,46 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
         assert conn |> get(~p"/") |> html_response(200) =~ "Log out" == logged_in?
       end
     end
+  end
 
-    test "marks the cookie as secure behind an HTTPS proxy", %{conn: conn} do
-      user_fixture(@valid)
-      refute log_in(conn).resp_cookies["_google_docs_clone_key"][:secure]
+  test "new people need the invite code when one is set", %{conn: conn} do
+    log_in(conn, @bob)
+    put_env(:invite_code, "let-me-in")
+    assert conn |> log_in(@bob) |> redirected_to() == ~p"/"
 
-      conn = conn |> put_req_header("x-forwarded-proto", "https") |> log_in()
-      assert [cookie] = get_resp_header(conn, "set-cookie")
-      assert cookie =~ "secure"
-      assert cookie =~ "HttpOnly"
-    end
+    assert conn |> get(~p"/invite") |> redirected_to() == ~p"/"
+    assert conn |> post(~p"/invite", code: "let-me-in") |> redirected_to() == ~p"/"
+
+    conn = log_in(conn)
+    assert redirected_to(conn) == ~p"/invite"
+    assert conn |> get(~p"/invite") |> html_response(200) =~ "ann@example.com"
+    assert conn |> get(~p"/") |> html_response(200) =~ "Continue with Google"
+
+    assert conn |> post(~p"/invite", code: "wrong") |> html_response(422) =~
+             "code isn&#39;t right"
+
+    refute Repo.get_by(User, google_id: "1")
+
+    conn = post(conn, ~p"/invite", code: "let-me-in")
+    assert redirected_to(conn) == ~p"/"
+    assert conn |> get(~p"/") |> html_response(200) =~ "Log out"
+    assert conn |> recycle() |> delete(~p"/log-out") |> log_in() |> redirected_to() == ~p"/"
   end
 
   test "logging out ends the session on the server and disconnects open documents", %{conn: conn} do
-    user = user_fixture(@valid)
     conn = log_in(conn)
     token = get_session(conn, :user_token)
-    Endpoint.subscribe(UserAuth.socket_id(user))
+    Endpoint.subscribe(UserAuth.socket_id(Repo.one!(User)))
 
     out = delete(conn, ~p"/log-out")
     assert redirected_to(out) == ~p"/"
-    assert out |> get(~p"/") |> html_response(200) =~ "Log in"
+    assert out |> get(~p"/") |> html_response(200) =~ "Continue with Google"
 
     assert_received %Phoenix.Socket.Broadcast{event: "disconnect"}
     refute Accounts.get_user_by_session_token(token)
   end
 
   test "documents opened in this browser are added to the account", %{conn: conn} do
-    user_fixture(@valid)
     for id <- ["a", "b", "c"], do: DocumentServer.set_title(id, "Title #{id}")
 
     log_in(conn) |> get(~p"/document/a")
@@ -127,24 +150,39 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
 
     assert conn |> log_in() |> get(~p"/document/a") |> listed_ids() == ["a", "c"]
     assert listed_ids(conn) == []
-
-    user_fixture(%{"email" => "bob@example.com"})
-    assert conn |> log_in("bob@example.com") |> listed_ids() == []
+    assert conn |> log_in(@bob) |> listed_ids() == []
   end
 
-  test "resetting a password logs out everywhere", %{conn: conn} do
-    user_fixture(@valid)
-    conn = log_in(conn)
-
-    assert {:ok, password} = Accounts.reset_password("ann@example.com")
-    assert conn |> get(~p"/") |> html_response(200) =~ "Log in"
-    refute Accounts.get_user_by_email_and_password("ann@example.com", @password)
-    assert Accounts.get_user_by_email_and_password("ann@example.com", password)
-    assert Accounts.reset_password("nobody@example.com") == {:error, :not_found}
+  test "a full document list leaves room in the cookie to log in", %{conn: conn} do
+    put_env(:invite_code, "let-me-in")
+    ids = for i <- 1..50, do: String.pad_leading("#{i}", 40, "x")
+    email = String.duplicate("a", 64) <> "@example.com"
+    conn = conn |> init_test_session(recent_documents: ids) |> log_in(%{@ann | "email" => email})
+    assert redirected_to(conn) == ~p"/invite"
   end
 
-  defp log_in(conn, email \\ "ann@example.com") do
-    post(conn, ~p"/log-in", user: %{email: email, password: @password})
+  defp log_in(conn, person \\ @ann, key \\ nil) do
+    conn = post(conn, ~p"/log-in")
+    %{"state" => state, "nonce" => nonce} = conn |> redirected_to() |> query()
+    claims = Map.put_new(person, "nonce", nonce)
+    if key, do: FakeGoogle.respond_with(claims, key), else: FakeGoogle.respond_with(claims)
+    get(conn, ~p"/auth/google/callback?#{[code: "code", state: state]}")
+  end
+
+  defp query(url), do: url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+  defp assert_fails(log_in) do
+    assert capture_log(fn ->
+             conn = log_in.()
+             assert html_response(conn, 400) =~ "Login failed"
+             refute get_session(conn, :user_token)
+           end) =~ "Google login failed"
+  end
+
+  defp put_env(key, value) do
+    before = Application.get_env(:google_docs_clone, key)
+    Application.put_env(:google_docs_clone, key, value)
+    on_exit(fn -> Application.put_env(:google_docs_clone, key, before) end)
   end
 
   defp listed_ids(conn) do

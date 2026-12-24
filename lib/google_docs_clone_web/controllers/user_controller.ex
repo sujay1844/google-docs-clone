@@ -1,42 +1,65 @@
 defmodule GoogleDocsCloneWeb.UserController do
   use GoogleDocsCloneWeb, :controller
 
+  require Logger
+
   alias GoogleDocsClone.Accounts
-  alias GoogleDocsClone.Accounts.User
-  alias GoogleDocsCloneWeb.UserAuth
+  alias GoogleDocsCloneWeb.{GoogleLogin, UserAuth}
 
-  def new(conn, _params) do
-    render_sign_up(conn, Ecto.Changeset.change(%User{}))
-  end
+  def log_in(conn, _params) do
+    case GoogleLogin.authorize_url(conn) do
+      {:ok, %{url: url, session_params: session_params}} ->
+        conn |> put_session(:google_login, session_params) |> redirect(external: url)
 
-  def create(conn, %{"user" => params}) do
-    case Accounts.register_user(params) do
-      {:ok, user} -> UserAuth.log_in_user(conn, user)
-      {:error, changeset} -> conn |> put_status(422) |> render_sign_up(changeset)
+      {:error, error} ->
+        log_in_failed(conn, error)
     end
   end
 
-  def log_in_form(conn, _params) do
-    render(conn, :log_in, page_title: "Log in", email: nil, error: nil)
+  def google_callback(conn, params) do
+    session_params = get_session(conn, :google_login)
+    conn |> delete_session(:google_login) |> finish_log_in(params, session_params)
   end
 
-  def log_in(conn, %{"user" => %{"email" => email, "password" => password}}) do
-    if user = Accounts.get_user_by_email_and_password(email, password) do
-      UserAuth.log_in_user(conn, user)
-    else
-      conn
-      |> put_status(422)
-      |> render(:log_in, page_title: "Log in", email: email, error: "Wrong email or password")
-    end
+  def invite(conn, _params), do: render_invite(conn, get_session(conn, :invited_profile), nil)
+
+  def accept_invite(conn, %{"code" => code}) do
+    profile = get_session(conn, :invited_profile)
+
+    if profile && Accounts.valid_invite_code?(code),
+      do: UserAuth.log_in_user(conn, Accounts.save_user(profile)),
+      else: render_invite(conn, profile, "That invite code isn't right")
   end
 
   def log_out(conn, _params), do: UserAuth.log_out_user(conn)
 
-  defp render_sign_up(conn, changeset) do
-    render(conn, :sign_up,
-      page_title: "Sign up",
-      changeset: changeset,
-      invite_required: Accounts.invite_code() != nil
-    )
+  # There is no login in progress when the page is reloaded.
+  defp finish_log_in(conn, _params, nil), do: redirect(conn, to: ~p"/")
+
+  defp finish_log_in(conn, %{"error" => "access_denied"}, _), do: redirect(conn, to: ~p"/")
+
+  defp finish_log_in(conn, params, session_params) do
+    case GoogleLogin.fetch_profile(conn, params, session_params) do
+      {:ok, profile} ->
+        if Accounts.can_log_in?(profile),
+          do: UserAuth.log_in_user(conn, Accounts.save_user(profile)),
+          else: conn |> put_session(:invited_profile, profile) |> redirect(to: ~p"/invite")
+
+      {:error, error} ->
+        log_in_failed(conn, error)
+    end
+  end
+
+  defp render_invite(conn, nil, _error), do: redirect(conn, to: ~p"/")
+
+  defp render_invite(conn, profile, error) do
+    conn
+    |> put_status(if error, do: 422, else: 200)
+    |> render(:invite, page_title: "Invite code", email: profile.email, error: error)
+  end
+
+  defp log_in_failed(conn, error) do
+    Logger.warning("Google login failed: #{inspect(error)}")
+    conn |> put_status(400) |> render(:log_in_failed, page_title: "Login failed")
   end
 end

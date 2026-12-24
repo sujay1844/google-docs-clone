@@ -1,0 +1,18 @@
+# Use together with docker-compose.yml to log in without a real Google account.
+services:
+  app:
+    environment:
+      GOOGLE_CLIENT_ID: test
+      GOOGLE_CLIENT_SECRET: test
+      GOOGLE_BASE_URL: http://google:4010
+  google:
+    image: node:24-slim
+    command: node /fake-google.js
+    init: true
+    ports:
+      - "4010:4010"
+    environment:
+      ISSUER: http://google:4010
+      PUBLIC_URL: http://localhost:4010
+    volumes:
+      - ./e2e/fake-google.js:/fake-google.js:ro

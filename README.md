@@ -42,10 +42,25 @@ To start your Phoenix server locally, you need to have Elixir, Erlang and Node.j
 - Run `mix setup` to install and setup dependencies
 - Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
 
+# Logging in with Google
+
+The app works without accounts. To let people log in, which keeps their list of documents and shows their name on their cursor:
+
+1. Create a project in the [Google Cloud console](https://console.cloud.google.com/auth/overview) and set up its consent screen for external users. Only the default name and email access is needed, so Google doesn't have to review the app.
+2. Under Audience, publish the app so that anyone can log in.
+3. Under Clients, create a web application with these redirect addresses:
+   - `http://localhost:4000/auth/google/callback`
+   - `https://<name>.fly.dev/auth/google/callback`
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to what it gives you, in `.env` for Docker or as below for Fly.io.
+
 # Tests
 
 - `mix test` runs the server tests
-- `cd e2e && npm ci && npm test` runs the browser tests in Chrome against a server on port 4000 (set `BASE_URL` to change it)
+- `cd e2e && npm ci && npm test` runs the browser tests in Chrome against a server on port 4000 (set `BASE_URL` to change it). Start that server with a stand-in for Google:
+
+  ```bash
+  docker compose -f docker-compose.yml -f e2e/compose.yml up --build
+  ```
 
 # Deploying to Fly.io
 
@@ -63,21 +78,16 @@ The app runs on one small machine that sleeps when nobody is connected. [Litestr
    BACKUP_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
    LITESTREAM_ACCESS_KEY_ID=<from the API token>
    LITESTREAM_SECRET_ACCESS_KEY=<from the API token>
-   INVITE_CODE=<a code people need to sign up, or leave this line out to let anyone>
+   GOOGLE_CLIENT_ID=<see Logging in with Google>
+   GOOGLE_CLIENT_SECRET=<see Logging in with Google>
+   INVITE_CODE=<a long code new people need to log in, or leave this line out to let anyone>
    ```
 
 6. Run `fly deploy --ha=false`, now and whenever you want to publish changes.
 
 Without `BACKUP_BUCKET`, the app runs without backups and says so in its logs.
 
-To reset someone's password, open the site so that the machine is awake, and run:
-
-```bash
-fly ssh console -C "/app/bin/google_docs_clone eval 'GoogleDocsClone.Release.reset_password(\"someone@example.com\")'"
-```
-
 # Further improvements
 
-- Reset passwords by email
 - Implement consistent undo and redo using MVSD(Multi-Version Single-Display)
 - Export documents as PDF

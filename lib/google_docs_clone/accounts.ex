@@ -6,17 +6,22 @@ defmodule GoogleDocsClone.Accounts do
 
   @session_validity_in_days 60
 
-  def register_user(attrs) do
-    %User{} |> User.registration_changeset(attrs, invite_code()) |> Repo.insert()
+  @doc "Whether this Google account can log in without an invite code."
+  def can_log_in?(%{google_id: google_id}) do
+    invite_code() == nil or Repo.exists?(from u in User, where: u.google_id == ^google_id)
   end
 
-  @doc "The code people need to sign up, or nil when anyone can."
-  def invite_code, do: Application.get_env(:google_docs_clone, :invite_code)
+  def valid_invite_code?(code), do: Plug.Crypto.secure_compare(code, invite_code() || "")
 
-  def get_user_by_email_and_password(email, password)
-      when is_binary(email) and is_binary(password) do
-    user = Repo.get_by(User, email: email)
-    if User.valid_password?(user, password), do: user
+  @doc "Creates the user, or updates their name and email to what they are at Google now."
+  def save_user(profile) do
+    User
+    |> struct!(profile)
+    |> Repo.insert!(
+      on_conflict: {:replace, [:email, :name, :updated_at]},
+      conflict_target: :google_id,
+      returning: true
+    )
   end
 
   def create_session_token(user) do
@@ -39,20 +44,6 @@ defmodule GoogleDocsClone.Accounts do
     :ok
   end
 
-  @doc "Replaces the password with a random one, and logs the user out everywhere."
-  def reset_password(email) do
-    if user = Repo.get_by(User, email: email) do
-      password = Base.url_encode64(:crypto.strong_rand_bytes(12))
-
-      {:ok, _} =
-        Repo.transaction(fn ->
-          user |> User.password_changeset(%{password: password}) |> Repo.update!()
-          Repo.delete_all(from t in UserToken, where: t.user_id == ^user.id)
-        end)
-
-      {:ok, password}
-    else
-      {:error, :not_found}
-    end
-  end
+  # The code new people need, or nil when anyone with a Google account can log in.
+  defp invite_code, do: Application.get_env(:google_docs_clone, :invite_code)
 end

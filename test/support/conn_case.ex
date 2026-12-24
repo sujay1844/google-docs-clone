@@ -35,17 +35,4 @@ defmodule GoogleDocsCloneWeb.ConnCase do
     GoogleDocsClone.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
-
-  def user_fixture(attrs \\ %{}) do
-    {:ok, user} =
-      attrs
-      |> Enum.into(%{
-        "name" => "Ann",
-        "email" => "ann#{System.unique_integer([:positive])}@example.com",
-        "password" => "correct horse battery"
-      })
-      |> GoogleDocsClone.Accounts.register_user()
-
-    user
-  end
 end

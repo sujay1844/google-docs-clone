@@ -1,7 +1,9 @@
 import Config
 
-# Weak but fast password hashing
-config :bcrypt_elixir, :log_rounds, 1
+config :google_docs_clone, :google,
+  client_id: "test",
+  client_secret: "test",
+  http_adapter: GoogleDocsClone.FakeGoogle
 
 # Configure your database
 #

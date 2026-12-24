@@ -3,14 +3,14 @@ defmodule GoogleDocsClone.Repo.Migrations.CreateUsers do
 
   def change do
     create table(:users) do
-      add :email, :string, null: false, collation: "NOCASE"
+      add :google_id, :string, null: false
+      add :email, :string, null: false
       add :name, :string, null: false
-      add :hashed_password, :string, null: false
 
       timestamps(type: :utc_datetime)
     end
 
-    create unique_index(:users, [:email])
+    create unique_index(:users, [:google_id])
 
     create table(:users_tokens) do
       add :user_id, references(:users, on_delete: :delete_all), null: false
