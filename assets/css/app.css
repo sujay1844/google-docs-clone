@@ -13,6 +13,25 @@
     content: attr(data-initials);
   }
 
+  .thread {
+    @apply cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-3 xl:absolute xl:top-(--top) xl:w-full xl:transition-[top];
+  }
+  .thread.active {
+    @apply cursor-auto border-blue-400 bg-white shadow-lg;
+  }
+  .thread:not(.active) form,
+  .thread:not(.active) [data-actions],
+  .thread:not(.active) header button,
+  .read-only .thread form {
+    @apply hidden!;
+  }
+  ::highlight(comment) {
+    background-color: var(--color-amber-100);
+  }
+  ::highlight(active-comment) {
+    background-color: var(--color-amber-300);
+  }
+
   .ql-toolbar.ql-snow {
     @apply flex items-center gap-0.5 border-0 p-0 font-sans;
   }

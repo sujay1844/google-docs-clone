@@ -48,14 +48,14 @@ export class Sync {
 
   // Where a range that someone had at `revision` is in the local document now.
   // Returns undefined when that can't be known (yet).
-  locate(range, revision) {
+  locate(range, revision, move = transformRange) {
     if (revision > this.revision) return undefined;
     const missed = this.recent.filter((operation) => operation.revision > revision);
     if (missed.length < this.revision - revision) return undefined;
 
     return [...missed.map(({ delta }) => new Delta(delta)), this.pending, this.buffer]
       .filter(Boolean)
-      .reduce((moved, delta) => transformRange(moved, delta), range);
+      .reduce((moved, delta) => move(moved, delta), range);
   }
 
   setPending(delta) {
@@ -117,6 +117,13 @@ export const tidy = (change, before) => {
     .slice(0, before.length() - 1)
     .diff(after.slice(0, newEnd))
     .compose(new Delta().retain(newEnd).retain(1, lineChange));
+};
+
+// For text that something is about: what's typed right before or after it isn't part of it.
+export const transformAnchor = (range, delta) => {
+  const start = delta.transformPosition(range.index, false);
+  const end = delta.transformPosition(range.index + range.length, true);
+  return { index: start, length: Math.max(end - start, 0) };
 };
 
 export const transformRange = (range, delta, movesWithInsert = false) => {

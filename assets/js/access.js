@@ -1,5 +1,6 @@
 import { channel, join } from "./document_socket";
 import { quill } from "./editor";
+import { setCommentRole } from "./comments";
 
 const formatting = document.getElementById("formatting");
 const title = document.getElementById("title");
@@ -15,6 +16,8 @@ const update = () => {
   formatting.hidden = !canEdit;
   title.readOnly = !canEdit;
   viewOnly.hidden = canEdit;
+  viewOnly.textContent = role === "commenter" ? "Can comment" : "View only";
+  setCommentRole(role);
   noAccess.hidden = Boolean(role);
 };
 

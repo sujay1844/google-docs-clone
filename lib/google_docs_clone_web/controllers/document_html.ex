@@ -26,7 +26,10 @@ defmodule GoogleDocsCloneWeb.DocumentHTML do
   end
 
   defp role_options do
-    options_for_select([{"Can view", "viewer"}, {"Can edit", "editor"}], "editor")
+    options_for_select(
+      [{"Can view", "viewer"}, {"Can comment", "commenter"}, {"Can edit", "editor"}],
+      "editor"
+    )
   end
 
   defp inline_formats do

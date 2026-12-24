@@ -2,7 +2,8 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   use Phoenix.Channel
   require Logger
 
-  alias GoogleDocsClone.{DocumentServer, Sharing}
+  alias GoogleDocsClone.{Comments, DocumentServer, Sharing}
+  alias GoogleDocsClone.Comments.Comment
   alias GoogleDocsCloneWeb.Presence
 
   @max_name_length 40
@@ -14,7 +15,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   @impl true
   def join("document:" <> id, %{"client_id" => client_id, "name" => name}, socket)
       when is_binary(client_id) and is_binary(name) do
-    user = socket.assigns[:user]
+    user = socket.assigns.user
 
     if role = Sharing.role(id, user) do
       send(self(), :after_join)
@@ -41,7 +42,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
 
   @impl true
   def handle_out("access_changed", _payload, socket) do
-    role = socket |> document_id() |> Sharing.role(socket.assigns[:user])
+    role = socket |> document_id() |> Sharing.role(socket.assigns.user)
     push(socket, "access", %{role: role})
     if role, do: {:noreply, assign(socket, role: role)}, else: {:stop, :normal, socket}
   end
@@ -55,6 +56,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
 
   defp allowed?(event, role) when event in ~w(operation title), do: Sharing.can_edit?(role)
   defp allowed?("sharing" <> _, role), do: role == "owner"
+  defp allowed?("comment" <> _, role), do: Sharing.can_comment?(role)
   defp allowed?(_event, _role), do: true
 
   # Edits get no replies, so their errors are sent separately.
@@ -95,7 +97,8 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     doc_id = document_id(socket)
     {:ok, %{title: title}} = DocumentServer.snapshot(doc_id)
     operations = DocumentServer.operations_since(doc_id, revision)
-    {:reply, {:ok, %{title: title, operations: operations}}, socket}
+    threads = doc_id |> Comments.list() |> Enum.map(&render_thread/1)
+    {:reply, {:ok, %{title: title, operations: operations, threads: threads}}, socket}
   end
 
   defp handle_event("title", %{"title" => title}, socket) when is_binary(title) do
@@ -113,6 +116,35 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     })
 
     {:noreply, socket}
+  end
+
+  defp handle_event("comment:start", %{"body" => body} = payload, socket) do
+    %{"revision" => revision, "index" => index, "length" => length} = payload
+    place = %{revision: revision, position: index, length: length}
+
+    socket
+    |> document_id()
+    |> Comments.start(place, comment(socket, body))
+    |> reply_thread(socket)
+  end
+
+  defp handle_event("comment:reply", %{"thread" => id, "body" => body}, socket) do
+    change_thread(socket, id, fn _ -> true end, &Comments.reply(&1, comment(socket, body)))
+  end
+
+  defp handle_event("comment:resolve", %{"thread" => id, "resolved" => resolved}, socket)
+       when is_boolean(resolved) do
+    allowed? = fn %{comments: [first | _]} ->
+      Sharing.can_edit?(socket.assigns.role) or own?(first, socket)
+    end
+
+    change_thread(socket, id, allowed?, &Comments.set_resolved(&1, resolved))
+  end
+
+  defp handle_event("comment:delete", %{"thread" => id, "comment" => comment_id}, socket) do
+    find = fn thread -> Enum.find(thread.comments, &(&1.id == comment_id)) end
+    allowed? = fn thread -> thread |> find.() |> can_delete?(socket) end
+    change_thread(socket, id, allowed?, &Comments.delete(&1, find.(&1)))
   end
 
   defp handle_event("sharing", _payload, socket) do
@@ -134,6 +166,55 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   defp reply_sharing(:ok, socket) do
     broadcast!(socket, "access_changed", %{})
     {:reply, {:ok, socket |> document_id() |> Sharing.settings()}, socket}
+  end
+
+  defp change_thread(socket, id, allowed?, change) do
+    thread = socket |> document_id() |> Comments.get(id)
+
+    cond do
+      thread == nil -> reply_thread({:error, "This comment was deleted"}, socket)
+      not allowed?.(thread) -> reply_thread({:error, "You can't do that"}, socket)
+      true -> thread |> change.() |> reply_thread(socket, id)
+    end
+  end
+
+  defp reply_thread(result, socket, id \\ nil)
+
+  defp reply_thread({:error, message}, socket, _id),
+    do: {:reply, {:error, %{reason: message}}, socket}
+
+  defp reply_thread({:ok, thread}, socket, id) do
+    if thread,
+      do: broadcast!(socket, "thread", render_thread(thread)),
+      else: broadcast!(socket, "thread_deleted", %{id: id})
+
+    {:reply, {:ok, %{id: if(thread, do: thread.id, else: id)}}, socket}
+  end
+
+  defp render_thread(thread) do
+    comments =
+      for comment <- thread.comments do
+        comment
+        |> Map.take([:id, :user_id, :author, :body])
+        |> Map.put(:at, comment.inserted_at)
+      end
+
+    thread
+    |> Map.take([:id, :revision, :length, :quote, :resolved])
+    |> Map.merge(%{index: thread.position, comments: comments})
+  end
+
+  defp comment(%{assigns: %{user: user, name: name}}, body) when is_binary(body),
+    do: %Comment{user_id: user && user.id, author: name, body: body}
+
+  defp own?(comment, %{assigns: %{user: user}}), do: user != nil and comment.user_id == user.id
+
+  defp can_delete?(nil, _socket), do: false
+
+  # Nobody can prove that they wrote a comment without an account.
+  defp can_delete?(comment, %{assigns: %{role: role}} = socket) do
+    role == "owner" or own?(comment, socket) or
+      (comment.user_id == nil and Sharing.can_edit?(role))
   end
 
   # The lowest color number nobody else in the document has.

@@ -65,6 +65,17 @@ defmodule GoogleDocsClone.Delta do
     for %{"insert" => text} when is_binary(text) <- ops(document), into: "", do: text
   end
 
+  @doc "The text of a piece of a document."
+  @spec text(delta(), non_neg_integer(), pos_integer()) :: String.t()
+  def text(document, position, length) do
+    rest = __MODULE__.length(document) - position - length
+
+    [%{"delete" => position}, %{"retain" => length}, %{"delete" => rest}]
+    |> Enum.filter(&(op_length(&1) > 0))
+    |> then(&compose(document, &1))
+    |> text()
+  end
+
   @doc """
   Apply a change to a document. Fails when the change doesn't fit the document, or when
   it replaces the last line break. Two of those changes together could leave none.

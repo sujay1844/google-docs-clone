@@ -10,7 +10,7 @@ defmodule GoogleDocsClone.Sharing do
   alias GoogleDocsClone.Accounts.User
 
   # From the least to the most access.
-  @roles ~w(viewer editor)
+  @roles ~w(viewer commenter editor)
   @max_members 100
   @email ~r/^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -20,6 +20,7 @@ defmodule GoogleDocsClone.Sharing do
   end
 
   def can_edit?(role), do: role in ~w(owner editor)
+  def can_comment?(role), do: role == "commenter" or can_edit?(role)
 
   @doc "Limits a query for documents to those that the user can open."
   def visible(query, user) do

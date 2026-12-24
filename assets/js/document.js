@@ -1,5 +1,6 @@
 import Delta from "quill-delta";
 import { pauseEditing } from "./access";
+import { followEdit, receiveThreads, startComments } from "./comments";
 import { channel, join } from "./document_socket";
 import { quill } from "./editor";
 import { clientId } from "./identity";
@@ -38,6 +39,7 @@ const sync = new Sync({
   apply: (delta, author) => {
     quill.updateContents(delta, "api");
     transformCursors(delta, author);
+    followEdit(delta);
   },
   onSaved: () => {
     sendCursor();
@@ -51,10 +53,12 @@ quill.history.clear();
 quill.on("text-change", (delta, before, source) => {
   if (source !== "user") return;
   transformCursors(delta);
+  followEdit(delta);
   sync.edit(new Delta(delta), before);
   showStatus();
 });
 watchInlineShortcuts(quill);
+startComments(sync);
 
 const receiveCursor = (cursor) => {
   const { id, revision, range } = cursor;
@@ -70,6 +74,7 @@ const receiveCursor = (cursor) => {
 const receive = (operation) => {
   sync.receive(operation);
   earlyCursors.forEach(receiveCursor);
+  receiveThreads();
 };
 
 quill.on("selection-change", sendCursor);
@@ -82,9 +87,10 @@ channel.onError(showStatus);
 join.receive("ok", () => {
   channel
     .push("sync", { revision: sync.revision })
-    .receive("ok", ({ title, operations }) => {
+    .receive("ok", ({ title, operations, threads }) => {
       syncTitle(title);
       operations.forEach(receive);
+      receiveThreads(threads);
       sync.resend();
       sendCursor();
       showStatus();

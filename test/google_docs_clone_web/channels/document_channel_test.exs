@@ -19,7 +19,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
 
     {:ok, _, sender} =
       GoogleDocsCloneWeb.DocumentSocket
-      |> socket("user_a", %{})
+      |> socket("user_a", %{user: nil})
       |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id, %{
         "client_id" => "client-a",
         "name" => "Ann"
@@ -129,7 +129,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
 
     {:ok, _, _} =
       GoogleDocsCloneWeb.DocumentSocket
-      |> socket("user_b", %{})
+      |> socket("user_b", %{user: nil})
       |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id, %{
         "client_id" => "client-b",
         "name" => "Bob"
@@ -141,7 +141,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
   test "joining without a name is refused", %{doc_id: doc_id} do
     assert {:error, %{reason: "client_id_and_name_required"}} =
              GoogleDocsCloneWeb.DocumentSocket
-             |> socket("user_b", %{})
+             |> socket("user_b", %{user: nil})
              |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id)
   end
 
@@ -229,6 +229,57 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
       assert %{revision: 0, title: "", link_role: nil} = Repo.get!(Documents, id)
       ref = push(socket, "sync", %{"revision" => 0})
       assert_reply ref, :ok, %{operations: []}
+    end
+
+    test "commenters can comment but not edit", %{private_id: id, ann: ann, bob: bob} do
+      :ok = DocumentServer.apply_delta(id, "op-0", %{"ops" => [%{"insert" => "Hello"}]}, 0)
+      {:ok, _, owner} = join_as(id, ann)
+      start = %{"revision" => 1, "index" => 0, "length" => 5, "body" => "Hm"}
+      ref = push(owner, "comment:start", start)
+      assert_reply ref, :ok, %{id: ann_thread}
+      assert_broadcast "thread", %{quote: "Hello", comments: [%{id: ann_comment, author: "ann"}]}
+
+      :ok = Sharing.set_member(id, bob.email, "viewer")
+      {:ok, _, socket} = join_as(id, bob)
+      ref = push(socket, "comment:start", start)
+      assert_reply ref, :error, %{reason: "forbidden"}
+
+      :ok = Sharing.set_member(id, bob.email, "commenter")
+      {:ok, _, socket} = join_as(id, bob)
+      ref = push(socket, "title", %{"title" => "x"})
+      assert_reply ref, :error, %{reason: "forbidden"}
+      ref = push(socket, "comment:reply", %{"thread" => ann_thread, "body" => "Yes"})
+      assert_reply ref, :ok
+      assert_broadcast "thread", %{comments: [_, %{id: bob_comment, author: "bob", body: "Yes"}]}
+
+      for {event, payload} <- [
+            {"comment:resolve", %{"resolved" => true}},
+            {"comment:delete", %{"comment" => ann_comment}},
+            {"comment:delete", %{"comment" => -1}}
+          ] do
+        ref = push(socket, event, Map.put(payload, "thread", ann_thread))
+        assert_reply ref, :error, %{reason: "You can't do that"}
+      end
+
+      ref = push(socket, "comment:delete", %{"thread" => ann_thread, "comment" => bob_comment})
+      assert_reply ref, :ok
+      ref = push(owner, "comment:delete", %{"thread" => ann_thread, "comment" => ann_comment})
+      assert_reply ref, :ok
+      assert_broadcast "thread_deleted", %{id: ^ann_thread}
+    end
+
+    test "comments of another document can't be reached", %{sender: sender, private_id: id} do
+      :ok = DocumentServer.apply_delta(id, "op-0", %{"ops" => [%{"insert" => "Hello"}]}, 0)
+      place = %{revision: 1, position: 0, length: 5}
+
+      {:ok, thread} =
+        GoogleDocsClone.Comments.start(id, place, %GoogleDocsClone.Comments.Comment{
+          author: "Ann",
+          body: "Secret"
+        })
+
+      ref = push(sender, "comment:reply", %{"thread" => thread.id, "body" => "Hi"})
+      assert_reply ref, :error, %{reason: "This comment was deleted"}
     end
 
     test "editors can't change who has access", %{private_id: id, bob: bob} do
