@@ -9,11 +9,14 @@ export const newId = () =>
 // Keeps a local document in step with the server, without knowing about the page.
 // One edit is on its way to the server at a time. Later edits wait in `buffer`.
 export class Sync {
-  constructor({ revision, author, send, apply, onSaved = () => {} }) {
+  // `send` returns false when there's no connection. `unsent` is what `unsent` returned
+  // for a tab that was closed.
+  constructor({ revision, author, send, apply, onSaved = () => {}, unsent = {} }) {
     Object.assign(this, { revision, author, sendOperation: send, apply, onSaved });
-    this.pending = null;
-    this.pendingId = null; // The server echoes this id, so we recognize our own edit
-    this.buffer = null;
+    this.pending = unsent.pending ? new Delta(unsent.pending) : null;
+    this.pendingId = unsent.pendingId ?? null; // The server echoes this id, so we recognize our own edit
+    this.sent = Boolean(unsent.pending); // Maybe. We can't know that for a closed tab
+    this.buffer = unsent.buffer ? new Delta(unsent.buffer) : null;
     this.waiting = new Map(); // Operations received ahead of the next revision
     this.recent = []; // Latest operations, for positions sent before them
   }
@@ -22,17 +25,28 @@ export class Sync {
     return !this.pending;
   }
 
+  get unsent() {
+    const { pending, pendingId, buffer } = this;
+    return { pending: pending?.ops, pendingId, buffer: buffer?.ops };
+  }
+
   // An edit that was already made to the local document, which was `before` until then.
+  // Returns what the document still needs to be the same as what's sent.
   edit(change, before) {
-    const delta = normalize(tidy(change, before));
-    if (this.pending) this.buffer = this.buffer ? this.buffer.compose(delta) : delta;
+    const tidied = tidy(change, before);
+    const delta = normalize(tidied);
+    // What was never sent can still change, which keeps text typed offline in one piece.
+    if (this.pending && !this.sent) this.pending = this.pending.compose(delta);
+    else if (this.pending) this.buffer = this.buffer ? this.buffer.compose(delta) : delta;
     else this.setPending(delta);
+    return tidied === change ? new Delta() : replaceHalves(before.compose(change));
   }
 
   // Also call this after reconnecting. The server ignores edits it already has.
   resend() {
     if (!this.pending) return;
-    this.sendOperation({ delta: this.pending, revision: this.revision, id: this.pendingId });
+    const { pending: delta, revision, pendingId: id } = this;
+    if (this.sendOperation({ delta, revision, id }) !== false) this.sent = true;
   }
 
   receive(operation) {
@@ -61,6 +75,7 @@ export class Sync {
   setPending(delta) {
     this.pending = delta;
     this.pendingId = delta && `${this.author}-${newId()}`;
+    this.sent = false;
     this.resend();
   }
 
@@ -92,6 +107,14 @@ const textOf = ({ ops }) =>
 // Half an emoji that's all alone can't be saved.
 const wellFormed = (op) =>
   typeof op.insert === "string" ? { ...op, insert: op.insert.toWellFormed() } : op;
+// The edit that does the same to a document. Comparing texts with such halves can go on forever.
+const replaceHalves = (document) =>
+  document.reduce((edit, { insert, attributes }) => {
+    if (typeof insert !== "string") return edit.retain(1);
+    return insert
+      .split(/(\p{Surrogate})/u)
+      .reduce((edit, text, i) => (i % 2 ? edit.insert("\ufffd", attributes).delete(1) : edit.retain(text.length)), edit);
+  }, new Delta()).chop();
 
 // Whether a change splits an emoji, which is two characters to JavaScript, or replaces
 // the line break that every document ends with. If people could do that, two edits that

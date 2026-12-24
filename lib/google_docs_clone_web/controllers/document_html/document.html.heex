@@ -191,5 +191,5 @@
     user_id: <%= if @current_user, do: @current_user.id, else: "null" %>,
   };
 </script>
-<script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
+<script phx-track-static type="module" src={~p"/assets/app.js"}>
 </script>

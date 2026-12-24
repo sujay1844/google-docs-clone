@@ -5,6 +5,8 @@ This project is a collaborative document editor which allows multiple people to 
 - Frontend: The frontend text editor is powered by Quill.js, a powerful, rich text editor. Used here because it provides consistent APIs for obtaining and applying deltas to the document.
 - Backend: The server-side logic is handled by Phoenix, which provides real-time communication via Channels (web-sockets). SQLite is used as a database to store operations on each document.
 
+Documents that were opened on a device before can be read and edited there without a connection. Edits are kept in the browser, also when the tab is closed, and sent once the document is open with a connection. Browsers only allow this on `https` addresses and `localhost`. Logging out removes the documents from the device.
+
 # How it works: Operational Transformation Algorithm
 
 Operational Transformation (OT) is a foundational technique for maintaining consistency in collaborative text editors. It enables multiple users to simultaneously edit shared documents by ensuring that operations (e.g., insert, delete) from different users are applied in a consistent order across all instances.
@@ -91,5 +93,4 @@ Without `BACKUP_BUCKET`, the app runs without backups and says so in its logs.
 
 # Further improvements
 
-- Implement consistent undo and redo using MVSD(Multi-Version Single-Display)
 - Export documents as PDF

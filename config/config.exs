@@ -27,7 +27,7 @@ config :esbuild,
   version: "0.28.2",
   google_docs_clone: [
     args:
-      ~w(js/app.js js/history.js --bundle --target=es2022 --outdir=../priv/static/assets --external:/fonts/* --external:/images/*),
+      ~w(js/app.js js/history.js --bundle --format=esm --target=es2022 --outdir=../priv/static/assets --external:/fonts/* --external:/images/*),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]
