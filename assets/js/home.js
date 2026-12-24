@@ -1,6 +1,7 @@
 import "phoenix_html";
 import "./menus";
 import "./offline";
+import { unsentDocuments } from "./storage";
 
 const SEARCH_DELAY_MS = 200;
 const UNITS = [
@@ -46,6 +47,14 @@ const search = async () => {
 form.addEventListener("input", () => {
   clearTimeout(timer);
   timer = setTimeout(search, SEARCH_DELAY_MS);
+});
+// Logging out removes everything from this browser.
+document.getElementById("log-out")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const { size } = await unsentDocuments().catch(() => new Set());
+  const what = size === 1 ? "A document has" : `${size} documents have`;
+  const warning = `${what} edits that weren't sent yet, and logging out deletes them. Opening a document sends its edits. Log out anyway?`;
+  if (size === 0 || confirm(warning)) event.target.submit();
 });
 document.querySelector("[data-submit]").addEventListener("change", ({ target }) => target.form.submit());
 showTimes();

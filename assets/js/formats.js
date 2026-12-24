@@ -12,7 +12,7 @@ const RULES = {
   underline: isTrue,
   strike: isTrue,
   code: isTrue,
-  link: (value) => LINK.test(value) && value.length <= 2000,
+  link: (value) => LINK.test(value) && value.isWellFormed() && value.length <= 2000,
   color: isHexColor,
   background: isHexColor,
   header: oneOf(1, 2, 3, 4, 5, 6),
@@ -22,7 +22,7 @@ const RULES = {
   blockquote: isTrue,
   "code-block": oneOf("plain"),
   table: (value) => /^row-[a-z0-9]{1,8}$/.test(value),
-  alt: (value) => typeof value === "string" && value.length > 0 && value.length <= 200,
+  alt: (value) => typeof value === "string" && value.isWellFormed() && value.length > 0 && value.length <= 200,
   width: (value) => /^[1-9][0-9]{0,3}$/.test(value),
 };
 const EMBEDS = {
@@ -45,7 +45,7 @@ export const clean = (delta) =>
 
 // Makes a link out of whatever someone typed as an address.
 export const toLink = (address) => {
-  const url = address.trim().replace(/\s/g, "%20").slice(0, 1900);
+  const url = address.trim().replace(/\s/g, "%20").slice(0, 1900).toWellFormed();
   if (LINK.test(url)) return url;
   return /^[^\s@/:]+@[^\s@/:]+$/.test(url) ? `mailto:${url}` : `https://${url}`;
 };

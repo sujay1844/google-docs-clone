@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" class="[scrollbar-gutter:stable]">
+<html
+  lang="en"
+  class="[scrollbar-gutter:stable]"
+  data-user={if user = assigns[:current_user], do: user.id, else: ""}
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

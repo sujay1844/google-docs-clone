@@ -1,4 +1,5 @@
 import Delta from "quill-delta";
+import { composed } from "./quill";
 import { transformRange } from "./sync";
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -10,6 +11,7 @@ const message = document.getElementById("image-message");
 const tools = document.getElementById("image-tools");
 const csrfToken = document.querySelector("meta[name=csrf-token]").content;
 let hideTimer = null;
+let uploads = 0;
 
 const show = (text, seconds) => {
   clearTimeout(hideTimer);
@@ -69,9 +71,12 @@ export async function insertImages(range, files) {
   // People go on typing while a picture is uploaded.
   const follow = (delta) => (range = transformRange(range, delta));
   quill.on("text-change", follow);
+  uploads++;
   show(files.length > 1 ? "Uploading pictures…" : "Uploading picture…");
   try {
     const urls = await Promise.all(files.map(upload));
+    await composed(quill);
+    if (!quill.isEnabled()) throw new Error("You can't edit this document any more");
     const pictures = urls.reduce((delta, image) => delta.insert({ image }), new Delta().retain(range.index));
     quill.updateContents(pictures.delete(range.length), "user");
     quill.setSelection(range.index + urls.length, "user");
@@ -79,9 +84,12 @@ export async function insertImages(range, files) {
   } catch (error) {
     show(error.message, 6);
   } finally {
+    uploads--;
     quill.off("text-change", follow);
   }
 }
+
+addEventListener("beforeunload", (event) => uploads > 0 && event.preventDefault());
 
 export const startImageTools = (quill) => {
   const selected = () => {
@@ -110,7 +118,7 @@ export const startImageTools = (quill) => {
     if (!button || !image) return;
     if (button.id === "image-alt") {
       const alt = prompt("Describe the picture for people who can't see it", image.attributes.alt ?? "");
-      if (alt !== null) quill.formatText(image.index, 1, { alt: alt.trim().slice(0, 200) || null }, "user");
+      if (alt !== null) quill.formatText(image.index, 1, { alt: alt.trim().slice(0, 200).toWellFormed() || null }, "user");
     } else quill.formatText(image.index, 1, { width: button.dataset.width || null }, "user");
     quill.setSelection(image.index, 1, "user");
   });

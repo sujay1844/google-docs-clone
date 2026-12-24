@@ -17,12 +17,26 @@ const editRandomly = async ([seed, steps]) => {
   // Nobody can put their cursor inside an emoji.
   const boundary = (index) => (/[\udc00-\udfff]/.test(window.editor.getText(index, 1)) ? index + 1 : index);
 
+  // The way browsers type a character that takes several keys. Others go on meanwhile.
+  const compose = async (index, text) => {
+    window.editor.setSelection(index, 0, "silent");
+    const { anchorNode: node, anchorOffset: offset } = getSelection();
+    if (!(node instanceof Text)) return;
+    const send = (type) => window.editor.root.dispatchEvent(new CompositionEvent(type));
+    send("compositionstart");
+    node.insertData(offset, text[0]);
+    await new Promise((resolve) => setTimeout(resolve, random(40)));
+    node.replaceData(offset, 1, text);
+    send("compositionend");
+    await new Promise((resolve) => setTimeout(resolve));
+  };
+
   for (let step = 0; step < steps; step++) {
     const length = window.editor.getLength();
     const index = boundary(random(length));
     const size = boundary(Math.min(index + random(8), length - 1)) - index;
     const [name, value] = pick(random(2) ? INLINE : LINE);
-    const kind = random(14);
+    const kind = random(16);
 
     if (kind < 4) window.editor.insertText(index, pick(["a", "bc ", "word", "\n", "😀", "é"]), "user");
     else if (kind < 6) window.editor.deleteText(index, size, "user");
@@ -34,6 +48,7 @@ const editRandomly = async ([seed, steps]) => {
     } else if (kind === 9) window.editor.insertEmbed(index, "divider", true, "user");
     else if (kind === 10) window.editor.history.undo();
     else if (kind === 11) window.editor.history.redo();
+    else if (kind > 13) await compose(index, pick(["é", "日本", "word"]));
     else {
       const table = window.editor.getModule("table");
       const cell = document.querySelectorAll(".ql-editor td")[random(12)];

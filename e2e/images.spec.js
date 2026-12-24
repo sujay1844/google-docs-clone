@@ -109,6 +109,26 @@ test("pictures can be resized and described", async ({ browser }) => {
   expect(await contents(peer)).toEqual(await contents(page));
 });
 
+test("a long description can end with an emoji", async ({ browser }) => {
+  await toStart(page);
+  await give(page, "paste");
+  await pictures(page).click();
+  page.once("dialog", (dialog) => dialog.accept("a".repeat(199) + "😀"));
+  await page.getByRole("button", { name: "Description" }).click();
+  await saved(page);
+  await expect(pictures(await open(browser, path))).toHaveAttribute("alt", `${"a".repeat(199)}\ufffd`);
+});
+
+test("a picture that can't be added any more doesn't vanish silently", async () => {
+  await toStart(page);
+  await page.route("**/images", async (route) => {
+    await page.evaluate(() => window.editor.disable());
+    await route.continue();
+  });
+  await give(page, "paste");
+  await expect(page.getByText("You can't edit this document any more")).toBeVisible();
+});
+
 test("pictures stay visible offline", async () => {
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
