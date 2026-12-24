@@ -112,16 +112,6 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     {:reply, :ok, socket}
   end
 
-  # The history is only for people who can edit. Others get all changes as one, which
-  # doesn't have text that was deleted since. Clients still expect every revision.
-  defp without_deleted_text([]), do: []
-
-  defp without_deleted_text(operations) do
-    change = operations |> Enum.map(& &1.delta) |> Delta.compose_all()
-    {earlier, [last]} = Enum.split(operations, -1)
-    Enum.map(earlier, &%{&1 | delta: Delta.wrap([])}) ++ [%{last | delta: change}]
-  end
-
   # `revision` tells other clients which version of the document `range` refers to.
   defp handle_event("cursor", %{"revision" => revision, "range" => range}, socket)
        when is_integer(revision) do
@@ -174,6 +164,16 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   defp handle_event("sharing:member", %{"email" => email, "role" => role}, socket)
        when is_binary(email) do
     socket |> document_id() |> Sharing.set_member(email, role) |> reply_sharing(socket)
+  end
+
+  # The history is only for people who can edit. Others get all changes as one, which
+  # doesn't have text that was deleted since. Clients still expect every revision.
+  defp without_deleted_text([]), do: []
+
+  defp without_deleted_text(operations) do
+    change = operations |> Enum.map(& &1.delta) |> Delta.compose_all()
+    {earlier, [last]} = Enum.split(operations, -1)
+    Enum.map(earlier, &%{&1 | delta: Delta.wrap([])}) ++ [%{last | delta: change}]
   end
 
   defp reply_sharing({:error, message}, socket),

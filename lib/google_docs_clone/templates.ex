@@ -68,7 +68,7 @@ defmodule GoogleDocsClone.Templates do
   ]
   @names Enum.map(@templates, fn {name, title, _} -> {name, title} end)
   @documents Map.new(@templates, fn {name, title, text} ->
-               {name, %{title: title, delta: Markdown.to_delta(text)}}
+               {name, %{title: title, delta: Markdown.convert(text)}}
              end)
 
   @doc "All templates as `{name, title, document}`, in order."

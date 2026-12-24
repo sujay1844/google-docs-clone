@@ -3,4 +3,4 @@ import { forgetSent } from "./storage";
 
 // This person may have been able to open the document before.
 forgetPage();
-forgetSent(document.querySelector("main").dataset.document);
+forgetSent(decodeURIComponent(location.pathname.split("/")[2]));

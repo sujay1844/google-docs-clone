@@ -29,7 +29,9 @@ defmodule GoogleDocsClone.Markdown do
     end
   end
 
-  defp convert(markdown) do
+  @doc "Like `to_delta/1`, but without a time limit. Only for text that isn't from a visitor."
+  @spec convert(String.t()) :: Delta.delta()
+  def convert(markdown) do
     {_status, ast, _messages} = EarmarkParser.as_ast(markdown, gfm_tables: true)
     document = ast |> blocks(%{}) |> List.flatten() |> to_document()
     if Delta.valid?(document), do: document, else: plain(markdown)
