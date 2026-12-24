@@ -92,6 +92,7 @@ test("edits made while disconnected survive a reconnect", async ({ context }) =>
     ws.connectToServer();
   });
   await page.goto(path);
+  await saved(page);
   await typeAtStart(page, "before ");
   await expectConverged(context, [page], "before ");
 

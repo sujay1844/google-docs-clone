@@ -5,10 +5,11 @@ const MAX_ENTRIES = 200;
 const SLOW_MS = 5000;
 
 const canKeep = ({ method, url }) => {
-  const { origin, pathname } = new URL(url);
+  const { origin, pathname, search } = new URL(url);
   return (
     method === "GET" &&
     origin === location.origin &&
+    search === "" &&
     (pathname === "/" || /^\/document\/[^/]+$/.test(pathname) || pathname.startsWith("/assets/"))
   );
 };

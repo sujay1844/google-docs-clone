@@ -107,6 +107,12 @@ defmodule GoogleDocsClone.DocumentServer do
     end
   end
 
+  @doc "Stops the server of a document that's about to be deleted."
+  def stop(id) do
+    for {pid, _} <- Registry.lookup(@registry, id),
+        do: DynamicSupervisor.terminate_child(@supervisor, pid)
+  end
+
   defp via(id), do: {:via, Registry, {@registry, id}}
 
   defp ensure_started(id) do
@@ -202,7 +208,12 @@ defmodule GoogleDocsClone.DocumentServer do
       Repo.transaction(fn ->
         update_document(
           id,
-          [delta: Jason.encode!(delta), content: Delta.text(delta), revision: revision] ++ more
+          [
+            delta: Jason.encode!(delta),
+            content: Delta.text(delta),
+            preview: Documents.preview(delta),
+            revision: revision
+          ] ++ more
         )
 
         Operations.changeset(%Operations{}, %{

@@ -1,6 +1,7 @@
 @layer theme, base, quill, components, utilities;
 @import "tailwindcss" source(none);
 @import "../node_modules/quill/dist/quill.snow.css" layer(quill);
+@import "../../lib/google_docs_clone/export/document.css" layer(components);
 
 @source "../js";
 @source "../../lib/google_docs_clone_web";
@@ -11,6 +12,32 @@
   }
   .avatar::before {
     content: attr(data-initials);
+  }
+
+  .menu {
+    @apply relative z-10 shrink-0;
+  }
+  .menu[open] {
+    @apply z-30;
+  }
+  .menu > summary {
+    @apply grid size-9 cursor-pointer list-none place-items-center rounded-lg text-slate-700 hover:bg-slate-200;
+  }
+  .menu > summary::-webkit-details-marker {
+    @apply hidden;
+  }
+  .menu > div {
+    @apply absolute end-0 top-full grid w-max min-w-44 rounded-lg border border-slate-200 bg-white py-1.5 shadow-lg;
+  }
+  .menu-item {
+    @apply block w-full cursor-pointer px-4 py-2 text-start text-sm hover:bg-slate-100 focus-visible:bg-slate-100;
+  }
+
+  .start-card {
+    @apply block w-44 cursor-pointer overflow-hidden rounded-xl border border-slate-300 bg-slate-50 text-start hover:border-blue-500;
+  }
+  .start-label {
+    @apply block border-t border-slate-200 px-3 py-2.5 text-sm font-medium;
   }
 
   .thread {
@@ -151,5 +178,18 @@
   .ql-cursor-flag,
   .ql-cursor-name {
     @apply font-sans text-xs;
+  }
+
+  @page {
+    margin: 2cm;
+  }
+  @media print {
+    #comments,
+    .ql-cursors {
+      @apply hidden!;
+    }
+    .ql-editor * {
+      print-color-adjust: exact;
+    }
   }
 }

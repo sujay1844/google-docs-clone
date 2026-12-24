@@ -5,6 +5,8 @@ This project is a collaborative document editor which allows multiple people to 
 - Frontend: The frontend text editor is powered by Quill.js, a powerful, rich text editor. Used here because it provides consistent APIs for obtaining and applying deltas to the document.
 - Backend: The server-side logic is handled by Phoenix, which provides real-time communication via Channels (web-sockets). SQLite is used as a database to store operations on each document.
 
+The home page searches the titles and text of your documents. New ones can start from a template, a copy or a Markdown file, and every document can be downloaded as a Word, Markdown or HTML file, or printed. What you move to the trash stays there until you restore or delete it.
+
 Documents that were opened on a device before can be read and edited there without a connection. Edits are kept in the browser, also when the tab is closed, and sent once the document is open with a connection. Browsers only allow this on `https` addresses and `localhost`. Logging out removes the documents from the device.
 
 # How it works: Operational Transformation Algorithm
@@ -90,7 +92,3 @@ The app runs on one small machine that sleeps when nobody is connected. [Litestr
 6. Run `fly deploy --ha=false`, now and whenever you want to publish changes.
 
 Without `BACKUP_BUCKET`, the app runs without backups and says so in its logs.
-
-# Further improvements
-
-- Export documents as PDF

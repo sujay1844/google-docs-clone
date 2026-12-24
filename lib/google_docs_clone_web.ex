@@ -62,6 +62,7 @@ defmodule GoogleDocsCloneWeb do
     quote do
       # HTML escaping functionality
       import Phoenix.HTML
+      import GoogleDocsCloneWeb.Components
 
       # Routes generation with the ~p sigil
       unquote(verified_routes())

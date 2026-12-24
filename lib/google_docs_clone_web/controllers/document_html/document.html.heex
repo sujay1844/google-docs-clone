@@ -1,4 +1,4 @@
-<div class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50">
+<div class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 print:hidden">
   <div id="save-error" role="alert" hidden class="bg-red-100 p-4 text-red-900">
     Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
   </div>
@@ -14,9 +14,7 @@
       title="All documents"
       class="grid size-10 shrink-0 place-items-center rounded-lg text-blue-600 hover:bg-slate-200"
     >
-      <svg viewBox="0 0 24 24" fill="currentColor" class="size-7" aria-hidden="true">
-        <path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.5V9h5.5L13 3.5ZM8 12v1.5h8V12H8Zm0 4v1.5h6V16H8Z" />
-      </svg>
+      <.logo class="size-7" />
     </a>
     <div class="flex min-w-0 flex-1 flex-col items-start md:flex-row md:items-baseline md:gap-2">
       <input
@@ -37,7 +35,7 @@
       href={~p"/document/#{@id}/history"}
       aria-label="Version history"
       title="Version history"
-      class="grid size-9 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-200"
+      class="grid size-9 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-200 max-md:hidden"
     >
       <span class="size-5"><.icon path="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></span>
     </a>
@@ -47,6 +45,7 @@
       hidden
       class="shrink-0 cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-blue-700 hover:bg-slate-200 xl:hidden"
     ></button>
+    <.document_menu id={@id} role={@role} />
     <button
       id="share"
       type="button"
@@ -152,18 +151,18 @@
   </div>
 </div>
 
-<div class="grid grid-cols-[minmax(0,51rem)] justify-center md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)] xl:grid-cols-[13rem_minmax(0,51rem)_18rem]">
+<div class="grid grid-cols-[minmax(0,51rem)] justify-center print:block md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)] xl:grid-cols-[13rem_minmax(0,51rem)_18rem]">
   <nav
     id="outline"
     aria-label="Outline"
-    class="sticky top-32 hidden h-fit text-sm text-slate-700 lg:block"
+    class="sticky top-32 hidden h-fit text-sm text-slate-700 lg:block print:hidden"
   >
     <h2 class="px-2 pb-1 font-medium">Outline</h2>
     <p class="px-2 text-slate-600">Headings you add will show up here.</p>
     <ul class="max-h-[70vh] overflow-y-auto"></ul>
   </nav>
-  <main id="page" class="relative min-w-0 max-w-[51rem]">
-    <div class="min-h-[calc(100dvh-8rem)] bg-white px-5 py-6 md:min-h-[66rem] md:rounded-sm md:px-[6rem] md:py-[5.5rem] md:shadow-md">
+  <main id="page" class="relative min-w-0 max-w-[51rem] print:max-w-none">
+    <div class="min-h-[calc(100dvh-8rem)] bg-white px-5 py-6 md:min-h-[66rem] md:rounded-sm md:px-[6rem] md:py-[5.5rem] md:shadow-md print:min-h-0 print:p-0 print:shadow-none">
       <div id="editor"></div>
     </div>
     <button
@@ -171,11 +170,12 @@
       type="button"
       hidden
       title="Comment (Ctrl/⌘ + Alt + M)"
-      class="absolute end-0 z-10 cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-blue-700 shadow-md hover:bg-blue-50 md:-end-4"
+      class="absolute end-0 z-10 cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-blue-700 shadow-md hover:bg-blue-50 md:-end-4 print:hidden"
     >
       Comment
     </button>
-    <p id="word-count" class="px-5 py-3 text-right text-sm text-slate-600 md:px-0"></p>
+    <p id="word-count" class="px-5 py-3 text-right text-sm text-slate-600 md:px-0 print:hidden">
+    </p>
   </main>
   <.comments />
 </div>
