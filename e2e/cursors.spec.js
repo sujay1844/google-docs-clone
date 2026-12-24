@@ -1,12 +1,11 @@
 const { test, expect } = require("@playwright/test");
-const { randomUUID } = require("crypto");
+const { createDocument, editor, toStart } = require("./helpers");
 
 let path;
-test.beforeEach(() => {
-  path = `/document/e2e-${randomUUID()}`;
+test.beforeEach(async ({ browser }) => {
+  path = await createDocument(browser, "A Welcome to everyone who is here");
 });
 
-const editor = (page) => page.locator(".ql-editor");
 const people = (page) => page.locator("#people li");
 
 // Network behaviors for `join`. Tests can swap them while a page is running.
@@ -37,9 +36,7 @@ const join = async (browser, name, network = { toServer: pass, toPage: pass }) =
 
 // Puts the cursor `offset` characters into the document's first line.
 const placeCursor = async (page, offset) => {
-  await editor(page).focus();
-  await page.keyboard.press("ControlOrMeta+Home");
-  await page.keyboard.press("ControlOrMeta+ArrowUp");
+  await toStart(page);
   for (let i = 0; i < offset; i++) await page.keyboard.press("ArrowRight");
 };
 
@@ -91,7 +88,7 @@ test("a newcomer sees existing cursors until their owner leaves", async ({ brows
   await placeCursor(ann, 4);
 
   const bob = await join(browser, "Bob");
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("# We");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("A We");
 
   await ann.context().close();
   await expect(bob.locator(".ql-cursor")).toHaveCount(0);
@@ -120,17 +117,17 @@ test("typing moves only the author's cursor when two share a spot", async ({ bro
   const cat = await join(browser, "Cat");
   await placeCursor(ann, 2);
   await placeCursor(bob, 2);
-  await expect.poll(() => textBeforeCursorOf(cat, "Ann")).toBe("# ");
-  await expect.poll(() => textBeforeCursorOf(cat, "Bob")).toBe("# ");
+  await expect.poll(() => textBeforeCursorOf(cat, "Ann")).toBe("A ");
+  await expect.poll(() => textBeforeCursorOf(cat, "Bob")).toBe("A ");
 
   await ann.keyboard.type("new ");
   for (const page of [bob, cat]) {
-    await expect.poll(() => textBeforeCursorOf(page, "Ann")).toBe("# new ");
+    await expect.poll(() => textBeforeCursorOf(page, "Ann")).toBe("A new ");
   }
   for (const page of [ann, cat]) {
-    expect(await textBeforeCursorOf(page, "Bob")).toBe("# ");
+    expect(await textBeforeCursorOf(page, "Bob")).toBe("A ");
   }
-  expect(await ownTextBeforeCursor(bob)).toBe("# ");
+  expect(await ownTextBeforeCursor(bob)).toBe("A ");
 });
 
 test("a cursor follows its author's typing without waiting for an update", async ({ browser }) => {
@@ -138,11 +135,11 @@ test("a cursor follows its author's typing without waiting for an update", async
   const ann = await join(browser, "Ann", network);
   const bob = await join(browser, "Bob");
   await placeCursor(ann, 2);
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("# ");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("A ");
 
   network.toServer = dropCursors;
   await ann.keyboard.type("new ");
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("# new ");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("A new ");
 });
 
 test("a cursor sent before someone else's edit arrived is adjusted for it", async ({ browser }) => {
@@ -151,18 +148,18 @@ test("a cursor sent before someone else's edit arrived is adjusted for it", asyn
   const bob = await join(browser, "Bob");
   const cat = await join(browser, "Cat");
   await placeCursor(ann, 2);
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("# ");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("A ");
 
   network.toPage = hold();
   await placeCursor(cat, 0);
   await cat.keyboard.type("cat ");
-  await expect(editor(bob)).toContainText("cat # Welcome");
+  await expect(editor(bob)).toContainText("cat A Welcome");
 
   await ann.keyboard.press("ArrowRight");
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("cat # W");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("cat A W");
 
   network.toPage.release();
-  await expect.poll(() => ownTextBeforeCursor(ann)).toBe("cat # W");
+  await expect.poll(() => ownTextBeforeCursor(ann)).toBe("cat A W");
 });
 
 test("a cursor is adjusted for our own edits still being sent", async ({ browser }) => {
@@ -170,13 +167,13 @@ test("a cursor is adjusted for our own edits still being sent", async ({ browser
   const ann = await join(browser, "Ann");
   const bob = await join(browser, "Bob", network);
   await placeCursor(ann, 2);
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("# ");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("A ");
 
   network.toServer = hold();
   await placeCursor(bob, 0);
   await bob.keyboard.type("bob ");
   await ann.keyboard.press("ArrowRight");
-  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("bob # W");
+  await expect.poll(() => textBeforeCursorOf(bob, "Ann")).toBe("bob A W");
 });
 
 test("a cursor is not sent ahead of the edits it depends on", async ({ browser }) => {
@@ -216,19 +213,4 @@ test("cursors end up in the right place when everyone types at once", async ({ b
       }
     }
   }).toPass();
-});
-
-test("edits and cursors that arrive during a phone preview are placed right", async ({ browser }) => {
-  const ann = await join(browser, "Ann");
-  await ann.setViewportSize({ width: 375, height: 667 });
-  const bob = await join(browser, "Bob");
-  await placeCursor(bob, 2);
-  await expect.poll(() => textBeforeCursorOf(ann, "Bob")).toBe("# ");
-
-  await ann.locator("#panes label", { hasText: "Preview" }).click();
-  await bob.keyboard.type("Hello ");
-  await expect(ann.locator("#preview")).toContainText("Hello Welcome");
-
-  await ann.locator("#panes label", { hasText: "Edit" }).click();
-  await expect.poll(() => textBeforeCursorOf(ann, "Bob")).toBe("# Hello ");
 });

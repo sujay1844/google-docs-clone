@@ -35,6 +35,7 @@ defmodule GoogleDocsClone.MixProject do
   defp deps do
     [
       {:assent, "~> 0.4.0"},
+      {:earmark_parser, "~> 1.4"},
       {:phoenix, "~> 1.8.19"},
       {:phoenix_ecto, "~> 4.5"},
       {:ecto_sql, "~> 3.13"},

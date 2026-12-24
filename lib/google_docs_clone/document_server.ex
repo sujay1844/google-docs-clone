@@ -10,8 +10,8 @@ defmodule GoogleDocsClone.DocumentServer do
   require Logger
   import Ecto.Query
 
-  alias GoogleDocsClone.{Repo, Documents, Operations, Delta}
-  alias GoogleDocsCloneWeb.{DefaultDocumentContent, Endpoint}
+  alias GoogleDocsClone.{Repo, Documents, Operations, Delta, Markdown}
+  alias GoogleDocsCloneWeb.Endpoint
 
   @registry GoogleDocsClone.DocumentRegistry
   @supervisor GoogleDocsClone.DocumentSupervisor
@@ -65,7 +65,7 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   @spec snapshot(String.t()) ::
-          {:ok, %{title: String.t(), content: String.t(), revision: non_neg_integer()}}
+          {:ok, %{title: String.t(), delta: Delta.delta(), revision: non_neg_integer()}}
   def snapshot(id) do
     with {:ok, _pid} <- ensure_started(id) do
       GenServer.call(via(id), :snapshot)
@@ -86,9 +86,9 @@ defmodule GoogleDocsClone.DocumentServer do
 
   @impl true
   def init(id) do
-    doc = load_or_create(id)
-    state = %{id: id, title: doc.title, content: doc.content, revision: doc.revision || 0}
-    {:ok, state, @idle_timeout}
+    doc = id |> load_or_create() |> upgrade()
+    delta = Jason.decode!(doc.delta)
+    {:ok, %{id: id, title: doc.title, delta: delta, revision: doc.revision}, @idle_timeout}
   end
 
   @impl true
@@ -115,7 +115,7 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   def handle_call(:snapshot, _from, state) do
-    {:reply, {:ok, Map.take(state, [:title, :content, :revision])}, state, @idle_timeout}
+    {:reply, {:ok, Map.take(state, [:title, :delta, :revision])}, state, @idle_timeout}
   end
 
   @impl true
@@ -126,20 +126,9 @@ defmodule GoogleDocsClone.DocumentServer do
 
   defp commit(op_id, transformed, state) do
     try do
-      new_content = Delta.apply(state.content, transformed)
+      {:ok, new_delta} = Delta.apply(state.delta, transformed)
       new_revision = state.revision + 1
-
-      Repo.transaction(fn ->
-        update_document(state.id, content: new_content, revision: new_revision)
-
-        Operations.changeset(%Operations{}, %{
-          document_id: state.id,
-          revision: new_revision,
-          delta: Jason.encode!(transformed),
-          op_id: op_id
-        })
-        |> Repo.insert!()
-      end)
+      save!(state.id, new_delta, new_revision, transformed, op_id)
 
       # Includes the sender, which recognizes its own `id` and treats it as an ack.
       Endpoint.broadcast("document:" <> state.id, "operation", %{
@@ -148,12 +137,30 @@ defmodule GoogleDocsClone.DocumentServer do
         id: op_id
       })
 
-      {:reply, :ok, %{state | content: new_content, revision: new_revision}, @idle_timeout}
+      {:reply, :ok, %{state | delta: new_delta, revision: new_revision}, @idle_timeout}
     rescue
       e ->
         Logger.error("Failed to apply delta on #{state.id}: #{Exception.message(e)}")
         {:reply, {:error, :apply_failed}, state, @idle_timeout}
     end
+  end
+
+  defp save!(id, delta, revision, change, op_id, more \\ []) do
+    {:ok, _} =
+      Repo.transaction(fn ->
+        update_document(
+          id,
+          [delta: Jason.encode!(delta), content: Delta.text(delta), revision: revision] ++ more
+        )
+
+        Operations.changeset(%Operations{}, %{
+          document_id: id,
+          revision: revision,
+          delta: Jason.encode!(change),
+          op_id: op_id
+        })
+        |> Repo.insert!()
+      end)
   end
 
   defp update_document(id, changes) do
@@ -164,17 +171,26 @@ defmodule GoogleDocsClone.DocumentServer do
   defp load_or_create(id) do
     case Repo.get(Documents, id) do
       nil ->
-        %Documents{
-          id: id,
-          content: DefaultDocumentContent.content(),
-          revision: 0
-        }
-        |> Repo.insert!()
+        empty = Jason.encode!(Markdown.plain(""))
+        Repo.insert!(%Documents{id: id, delta: empty, base: empty, content: "\n"})
 
       doc ->
         doc
     end
   end
+
+  # Documents used to be Markdown. Converting them is an edit like any other, so the
+  # original text is where their history starts.
+  defp upgrade(%{delta: nil} = doc) do
+    original = Markdown.plain(doc.content || "")
+    delta = Markdown.to_delta(doc.content || "")
+    change = Delta.replace(original, delta)
+    base = [base: Jason.encode!(original), base_revision: doc.revision || 0]
+    save!(doc.id, delta, base[:base_revision] + 1, change, "upgrade", base)
+    Repo.get!(Documents, doc.id)
+  end
+
+  defp upgrade(doc), do: doc
 
   defp transform_against_newer(delta, id, base_revision) do
     id

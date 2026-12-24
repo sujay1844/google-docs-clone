@@ -1,0 +1,126 @@
+import Delta, { AttributeMap } from "quill-delta";
+import { normalize } from "./line_types.js";
+
+const MAX_RECENT = 200;
+
+export const newId = () =>
+  `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+// Keeps a local document in step with the server, without knowing about the page.
+// One edit is on its way to the server at a time. Later edits wait in `buffer`.
+export class Sync {
+  constructor({ revision, author, send, apply, onSaved = () => {} }) {
+    Object.assign(this, { revision, author, sendOperation: send, apply, onSaved });
+    this.pending = null;
+    this.pendingId = null; // The server echoes this id, so we recognize our own edit
+    this.buffer = null;
+    this.waiting = new Map(); // Operations received ahead of the next revision
+    this.recent = []; // Latest operations, for positions sent before them
+  }
+
+  get saved() {
+    return !this.pending;
+  }
+
+  // An edit that was already made to the local document, which was `before` until then.
+  edit(change, before) {
+    const delta = normalize(tidy(change, before));
+    if (this.pending) this.buffer = this.buffer ? this.buffer.compose(delta) : delta;
+    else this.setPending(delta);
+  }
+
+  // Also call this after reconnecting. The server ignores edits it already has.
+  resend() {
+    if (!this.pending) return;
+    this.sendOperation({ delta: this.pending, revision: this.revision, id: this.pendingId });
+  }
+
+  receive(operation) {
+    if (operation.revision <= this.revision) return;
+    this.waiting.set(operation.revision, operation);
+
+    let next;
+    while ((next = this.waiting.get(this.revision + 1))) {
+      this.waiting.delete(next.revision);
+      this.advance(next);
+    }
+  }
+
+  // Where a range that someone had at `revision` is in the local document now.
+  // Returns undefined when that can't be known (yet).
+  locate(range, revision) {
+    if (revision > this.revision) return undefined;
+    const missed = this.recent.filter((operation) => operation.revision > revision);
+    if (missed.length < this.revision - revision) return undefined;
+
+    return [...missed.map(({ delta }) => new Delta(delta)), this.pending, this.buffer]
+      .filter(Boolean)
+      .reduce((moved, delta) => transformRange(moved, delta), range);
+  }
+
+  setPending(delta) {
+    this.pending = delta;
+    this.pendingId = delta && `${this.author}-${newId()}`;
+    this.resend();
+  }
+
+  advance(operation) {
+    this.revision = operation.revision;
+    this.recent.push(operation);
+    if (this.recent.length > MAX_RECENT) this.recent.shift();
+
+    if (operation.id && operation.id === this.pendingId) {
+      const next = this.buffer;
+      this.buffer = null;
+      this.setPending(next);
+      this.onSaved();
+      return;
+    }
+
+    let remote = new Delta(operation.delta);
+    if (this.pending) [this.pending, remote] = pass(this.pending, remote);
+    if (this.buffer) [this.buffer, remote] = pass(this.buffer, remote);
+    this.apply(remote, operation.id?.split("-")[0]);
+  }
+}
+
+// The same two edits, each as it is after the other. The server's edit came first.
+const pass = (local, remote) => [remote.transform(local, true), local.transform(remote, false)];
+
+const textOf = ({ ops }) =>
+  ops.map(({ insert }) => (typeof insert === "string" ? insert : "\0")).join("");
+// Half an emoji that's all alone can't be saved.
+const wellFormed = (op) =>
+  typeof op.insert === "string" ? { ...op, insert: op.insert.toWellFormed() } : op;
+
+// Whether a change splits an emoji, which is two characters to JavaScript, or replaces
+// the line break that every document ends with. If people could do that, two edits that
+// are fine by themselves could leave no line break at all.
+const isAwkward = (change, before) => {
+  const text = textOf(before);
+  let position = 0;
+  return change.ops.some((op) => {
+    if (op.insert && op.insert !== wellFormed(op).insert) return true;
+    position += op.retain ?? op.delete ?? 0;
+    if (!op.retain && position >= text.length) return true;
+    return /^[\ud800-\udbff][\udc00-\udfff]/.test(text.slice(position - 1, position + 1));
+  });
+};
+
+// Quill makes awkward edits sometimes. Describe those in another way with the same result.
+export const tidy = (change, before) => {
+  if (!isAwkward(change, before)) return change;
+  const after = new Delta(before.compose(change).ops.map(wellFormed));
+  const newEnd = after.length() - 1;
+  const lineChange = AttributeMap.diff(before.ops.at(-1).attributes, after.ops.at(-1).attributes);
+  return before
+    .slice(0, before.length() - 1)
+    .diff(after.slice(0, newEnd))
+    .compose(new Delta().retain(newEnd).retain(1, lineChange));
+};
+
+export const transformRange = (range, delta, movesWithInsert = false) => {
+  const start = delta.transformPosition(range.index, !movesWithInsert);
+  const end = delta.transformPosition(range.index + range.length, !movesWithInsert);
+  return { index: start, length: end - start };
+};

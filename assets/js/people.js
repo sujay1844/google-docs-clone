@@ -1,7 +1,8 @@
 import { Presence } from "phoenix";
 import { channel } from "./document_socket";
 import { clientId } from "./identity";
-import { quill } from "./quill";
+import { quill } from "./editor";
+import { transformRange } from "./sync";
 
 const FLAG_MS = 2000;
 const HUES = [255, 25, 150, 310, 65, 200, 350, 110]; // Neighbors in the list look different
@@ -14,14 +15,22 @@ const flagTimers = new Map();
 
 const presence = new Presence(channel);
 
+const initials = (name) => {
+  const words = name.split(/\s+/).filter(Boolean);
+  return [words[0], words.slice(1).at(-1)].map((word) => [...(word ?? "")][0]).join("").toUpperCase();
+};
+
 const renderPerson = ({ id, name, color }) => {
-  const dot = document.createElement("span");
-  dot.className = "size-2.5 rounded-full";
-  dot.style.backgroundColor = cssColor(color);
+  const label = document.createElement("span");
+  label.className = "sr-only";
+  label.textContent = id === clientId ? `${name} (you)` : name;
 
   const item = document.createElement("li");
-  item.className = "flex items-center gap-1.5";
-  item.append(dot, id === clientId ? `${name} (you)` : name);
+  item.className = "avatar";
+  item.style.backgroundColor = cssColor(color);
+  item.dataset.initials = initials(name);
+  item.title = label.textContent;
+  item.append(label);
   return item;
 };
 
@@ -48,12 +57,6 @@ const onArrival = (callback) =>
     if (!current && id !== clientId) callback();
   });
 
-const transformRange = (range, delta, movesWithInsert = false) => {
-  const start = delta.transformPosition(range.index, !movesWithInsert);
-  const end = delta.transformPosition(range.index + range.length, !movesWithInsert);
-  return { index: start, length: end - start };
-};
-
 // Shift cursors for an edit to the local document. Only its author's cursor moves
 // along with text inserted exactly where the cursor is.
 const transformCursors = (delta, author) =>
@@ -74,4 +77,4 @@ const showCursor = (id, range) => {
   flagTimers.set(id, setTimeout(() => cursors.toggleFlag(id, false), FLAG_MS));
 };
 
-export { onArrival, showCursor, transformCursors, transformRange };
+export { onArrival, showCursor, transformCursors };

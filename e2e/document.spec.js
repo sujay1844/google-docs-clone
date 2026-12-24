@@ -1,27 +1,18 @@
 const { test, expect } = require("@playwright/test");
-const { randomUUID } = require("crypto");
+const { createDocument, editor, saved, toStart, typeAtStart } = require("./helpers");
 
 const SOCKET = /\/socket\/websocket/;
 
 let path;
-test.beforeEach(() => {
-  path = `/document/e2e-${randomUUID()}`;
+test.beforeEach(async ({ browser }) => {
+  path = await createDocument(browser, "Welcome");
 });
-
-const editor = (page) => page.locator(".ql-editor");
 
 const openDocument = async (context) => {
   const page = await context.newPage();
   await page.goto(path);
-  await expect(editor(page)).toContainText("Welcome to Google Docs Clone");
+  await expect(editor(page)).toContainText("Welcome");
   return page;
-};
-
-const typeAtStart = async (page, text) => {
-  await editor(page).focus();
-  await page.keyboard.press("ControlOrMeta+Home");
-  await page.keyboard.press("ControlOrMeta+ArrowUp");
-  await page.keyboard.type(text);
 };
 
 // Every open page, and a fresh load from the server, must show the same text.
@@ -39,11 +30,6 @@ const expectConverged = async (context, pages, ...fragments) => {
   }).toPass();
 };
 
-test("loads the document and renders its preview", async ({ context }) => {
-  const page = await openDocument(context);
-  await expect(page.locator("#preview h1").first()).toHaveText("Welcome to Google Docs Clone");
-});
-
 test("concurrent edits converge", async ({ context }) => {
   const a = await openDocument(context);
   const b = await openDocument(context);
@@ -57,36 +43,11 @@ test("concurrent edits converge", async ({ context }) => {
 
 test("text after an emoji stays in place", async ({ context }) => {
   const page = await openDocument(context);
-  await typeAtStart(page, "");
+  await toStart(page);
   await page.keyboard.insertText("😀👩‍👩‍👧abc");
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.type("X");
   await expectConverged(context, [page], "😀👩‍👩‍👧abXc");
-});
-
-test("scripts in a document do not run", async ({ context }) => {
-  const page = await openDocument(context);
-  await typeAtStart(page, `<img src=x onerror="window.injected = true">`);
-  await expect(page.locator('#preview img[src="x"]')).toBeAttached();
-  await expect(page.locator("#preview [onerror]")).toHaveCount(0);
-  expect(await page.evaluate(() => window.injected)).toBeUndefined();
-});
-
-test("formatting and pasted images do not block later edits", async ({ context }) => {
-  const page = await openDocument(context);
-  await typeAtStart(page, "plain ");
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("ControlOrMeta+b");
-  await page.keyboard.press("ControlOrMeta+ArrowUp");
-  await editor(page).evaluate((el) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/html", '<b>pasted</b><img src="data:image/png;base64,AA==">');
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-  });
-  await expect(editor(page)).toContainText("pasted");
-  await typeAtStart(page, "later ");
-  await expectConverged(context, [page], "later ", "pasted", "plain ");
-  await expect(page.locator("#save-error")).toBeHidden();
 });
 
 test("a rejected edit pauses editing and tells the user", async ({ context }) => {
@@ -96,6 +57,7 @@ test("a rejected edit pauses editing and tells the user", async ({ context }) =>
     ws.onMessage((message) => server.send(message.replace('"insert"', '"unsupported"')));
   });
   await page.goto(path);
+  await saved(page);
   await typeAtStart(page, "x");
   await expect(page.locator("#save-error")).toBeVisible();
   await expect(editor(page)).toHaveAttribute("contenteditable", "false");

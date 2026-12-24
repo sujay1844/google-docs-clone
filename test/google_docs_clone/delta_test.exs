@@ -4,65 +4,114 @@ defmodule GoogleDocsClone.DeltaTest do
 
   alias GoogleDocsClone.Delta
 
-  describe "apply/2" do
-    test "insert and delete on ASCII" do
-      assert Delta.apply("Hello, world!", %{
-               "ops" => [%{"retain" => 7}, %{"insert" => "beautiful "}]
-             }) == "Hello, beautiful world!"
+  test "gives the same results as the browser" do
+    examples = "test/fixtures/quill_delta.json" |> File.read!() |> Jason.decode!()
 
-      assert Delta.apply("Hello, world!", %{
-               "ops" => [%{"retain" => 7}, %{"delete" => 6}]
-             }) == "Hello, "
-    end
+    for %{"doc" => doc, "a" => a, "b" => b, "index" => index} = example <- examples do
+      assert Delta.apply(doc, a) == {:ok, example["applied"]}
+      assert Delta.compose(a, example["next"]) == example["composed"]
+      assert Delta.transform(a, b, true) == example["first"]
+      assert Delta.transform(a, b, false) == example["second"]
+      # Quill also lists formats to remove that weren't there.
+      assert Delta.apply(example["applied"], Delta.invert(a, doc)) ==
+               Delta.apply(example["applied"], example["inverted"])
 
-    test "trailing retain is a no-op" do
-      assert Delta.apply("abc", %{"ops" => [%{"retain" => 3}]}) == "abc"
+      assert Delta.transform_position(a, index, false) == example["position"]
+      assert Delta.transform_position(a, index, true) == example["sticky_position"]
     end
   end
 
-  describe "UTF-16 lengths" do
-    test "characters outside the BMP count as two units" do
-      assert Delta.apply("😀abc", %{"ops" => [%{"retain" => 2}, %{"insert" => "X"}]}) == "😀Xabc"
-      assert Delta.apply("a😀b", %{"ops" => [%{"retain" => 1}, %{"delete" => 2}]}) == "ab"
+  property "everyone ends up with the same document" do
+    check all(document <- document(), a <- change(document), b <- change(document)) do
+      {:ok, after_a} = Delta.apply(document, a)
+      {:ok, after_b} = Delta.apply(document, b)
+
+      assert Delta.apply(after_a, Delta.transform(a, b, true)) ==
+               Delta.apply(after_b, Delta.transform(b, a, false))
+    end
+  end
+
+  property "composing is the same as applying one after the other" do
+    check all(
+            document <- document(),
+            a <- change(document),
+            {:ok, after_a} = Delta.apply(document, a),
+            b <- change(after_a)
+          ) do
+      assert Delta.apply(document, Delta.compose(a, b)) == Delta.apply(after_a, b)
+    end
+  end
+
+  property "inverting undoes a change" do
+    check all(document <- document(), change <- change(document)) do
+      {:ok, changed} = Delta.apply(document, change)
+      assert Delta.apply(changed, Delta.invert(change, document)) == {:ok, document}
+    end
+  end
+
+  property "replacing a document gives the other one" do
+    check all(from <- document(), to <- document()) do
+      assert Delta.apply(from, Delta.replace(from, to)) == {:ok, to}
+    end
+  end
+
+  describe "apply/2" do
+    test "refuses changes that don't fit the document" do
+      document = %{"ops" => [%{"insert" => "ab\n"}]}
+
+      for op <- [
+            [%{"retain" => 4, "attributes" => %{"bold" => true}}],
+            [%{"delete" => 4}],
+            [%{"retain" => 2}, %{"delete" => 1}],
+            [%{"insert" => "\n"}, %{"delete" => 3}],
+            [%{"retain" => 3}, %{"insert" => "c\n"}],
+            [%{"retain" => 3}, %{"insert" => "no newline"}]
+          ] do
+        assert Delta.apply(document, %{"ops" => op}) == :error
+      end
     end
 
-    test "combining characters count separately" do
-      assert Delta.apply("e\u0301x", %{"ops" => [%{"retain" => 2}, %{"delete" => 1}]}) == "e\u0301"
-    end
-
-    test "transform and compose agree with apply" do
-      a = %{"ops" => [%{"insert" => "😀👩‍👩‍👧"}]}
-      b = %{"ops" => [%{"retain" => 2}, %{"insert" => "é"}, %{"delete" => 2}]}
-
-      assert converges?("😀abc", a, b)
-
-      assert Delta.apply("😀abc", Delta.compose(a, b)) ==
-               Delta.apply(Delta.apply("😀abc", a), b)
-    end
-
-    test "splitting a surrogate pair raises" do
+    test "raises when a change splits an emoji" do
       assert_raise ArgumentError, fn ->
-        Delta.apply("😀", %{"ops" => [%{"retain" => 1}, %{"insert" => "X"}]})
+        Delta.apply([%{"insert" => "😀\n"}], [%{"retain" => 1}, %{"insert" => "x"}])
       end
     end
   end
 
   describe "valid?/1" do
-    test "accepts text inserts, retains and deletes" do
-      assert Delta.valid?(%{"ops" => [%{"retain" => 1}, %{"insert" => "a"}, %{"delete" => 2}]})
+    test "accepts supported changes" do
+      for op <- [
+            %{"insert" => "a"},
+            %{"insert" => %{"divider" => true}},
+            %{"insert" => "a", "attributes" => %{"bold" => true, "color" => "#ff0000"}},
+            %{"insert" => "\n", "attributes" => %{"list" => "checked", "indent" => 2}},
+            %{"insert" => "a", "attributes" => %{"link" => "https://example.com/?a=b"}},
+            %{"retain" => 1, "attributes" => %{"header" => nil}},
+            %{"delete" => 2}
+          ] do
+        assert Delta.valid?(%{"ops" => [op]}), inspect(op)
+      end
     end
 
     test "rejects anything else" do
       for op <- [
-            %{"insert" => %{"image" => "x"}},
             %{"insert" => ""},
-            %{"retain" => 1, "attributes" => %{"bold" => true}},
+            %{"insert" => %{"video" => "https://example.com"}},
+            %{"insert" => "a", "attributes" => %{}},
+            %{"insert" => "a", "attributes" => %{"bold" => nil}},
+            %{"insert" => "a", "attributes" => %{"onclick" => "alert(1)"}},
+            %{"insert" => "a", "attributes" => %{"link" => "javascript:alert(1)"}},
+            %{"insert" => "a", "attributes" => %{"link" => "https://a\njavascript:alert(1)"}},
+            %{"insert" => "a", "attributes" => %{"color" => "red;background:url(//x)"}},
+            %{"insert" => "a", "attributes" => %{"header" => 9}},
+            %{"retain" => 1, "attributes" => %{"onclick" => nil}},
+            %{"delete" => 1, "attributes" => %{"bold" => true}},
             %{"retain" => -1},
             %{"delete" => 0},
             %{},
             nil
           ] do
-        refute Delta.valid?(%{"ops" => [op]})
+        refute Delta.valid?(%{"ops" => [op]}), inspect(op)
       end
 
       refute Delta.valid?(%{})
@@ -70,104 +119,59 @@ defmodule GoogleDocsClone.DeltaTest do
     end
   end
 
-  describe "transform/3 — TP1 convergence" do
-    test "insert vs insert at same position" do
-      a = %{"ops" => [%{"insert" => "X"}]}
-      b = %{"ops" => [%{"insert" => "Y"}]}
+  ## random documents and changes
 
-      assert converges?("abc", a, b)
-    end
-
-    test "delete vs insert in same range" do
-      a = %{"ops" => [%{"retain" => 1}, %{"delete" => 2}]}
-      b = %{"ops" => [%{"retain" => 2}, %{"insert" => "X"}]}
-
-      assert converges?("abcd", a, b)
-    end
-
-    test "delete vs delete overlapping" do
-      a = %{"ops" => [%{"retain" => 1}, %{"delete" => 2}]}
-      b = %{"ops" => [%{"retain" => 2}, %{"delete" => 2}]}
-
-      assert converges?("abcde", a, b)
-    end
-
-    property "any pair of valid deltas converges (TP1)" do
-      check all string <- ascii_string(),
-                {a, b} <- two_deltas_over(string),
-                max_runs: 200 do
-        assert converges?(string, a, b)
-      end
+  defp document do
+    gen all(inserts <- list_of(insert(), max_length: 5), last <- attributes([true])) do
+      newline = put_attributes(%{"insert" => "\n"}, last)
+      Delta.compose(%{"ops" => []}, %{"ops" => inserts ++ [newline]})
     end
   end
 
-  describe "compose/2" do
-    property "compose is equivalent to sequential apply" do
-      check all string <- ascii_string(),
-                a <- delta_over(string),
-                b <- delta_over(Delta.apply(string, a)),
-                max_runs: 200 do
-        assert Delta.apply(string, Delta.compose(a, b)) ==
-                 Delta.apply(Delta.apply(string, a), b)
-      end
+  defp insert do
+    gen all(
+          content <-
+            one_of([
+              string(?a..?z, min_length: 1, max_length: 4),
+              member_of(["\n", "é", "漢字", %{"divider" => true}])
+            ]),
+          attributes <- attributes([true])
+        ) do
+      put_attributes(%{"insert" => content}, attributes)
     end
   end
 
-  ## helpers
+  # Leaves the last newline alone, as Quill does.
+  defp change(document) do
+    gen all(
+          steps <- list_of({member_of([:retain, :delete]), integer(1..4)}, max_length: 5),
+          inserts <- list_of(one_of([insert(), constant(nil)]), length: 5),
+          formats <- list_of(attributes([true, nil]), length: 5)
+        ) do
+      {ops, _} =
+        [steps, inserts, formats]
+        |> Enum.zip()
+        |> Enum.flat_map_reduce(Delta.length(document) - 1, fn {{kind, n}, insert, format},
+                                                               left ->
+          n = min(n, left)
+          keep = %{Atom.to_string(kind) => n}
+          keep = if kind == :retain, do: put_attributes(keep, format), else: keep
+          {if(insert, do: [insert], else: []) ++ if(n > 0, do: [keep], else: []), left - n}
+        end)
 
-  defp converges?(s, a, b) do
-    b_prime = Delta.transform(a, b, true)
-    a_prime = Delta.transform(b, a, false)
-    Delta.apply(Delta.apply(s, a), b_prime) == Delta.apply(Delta.apply(s, b), a_prime)
+      Delta.wrap(ops)
+    end
   end
 
-  defp ascii_string do
-    StreamData.string(?a..?z, min_length: 0, max_length: 12)
+  defp attributes(values) do
+    gen all(
+          inline <- list_of({member_of(~w(bold italic)), member_of(values)}, max_length: 2),
+          line <- list_of({member_of(~w(header list)), member_of(values)}, max_length: 1)
+        ) do
+      Map.new(inline ++ line)
+    end
   end
 
-  defp delta_over(string) do
-    len = String.length(string)
-    StreamData.bind(StreamData.integer(0..min(4, max(len, 0))), fn n_ops ->
-      build_delta(len, n_ops, 0, [])
-    end)
-  end
-
-  defp build_delta(_doc_len, 0, _pos, acc) do
-    StreamData.constant(%{"ops" => Enum.reverse(acc)})
-  end
-
-  defp build_delta(doc_len, n, pos, acc) when pos >= doc_len do
-    StreamData.bind(StreamData.string(?a..?z, min_length: 1, max_length: 4), fn s ->
-      build_delta(doc_len, n - 1, pos, [%{"insert" => s} | acc])
-    end)
-  end
-
-  defp build_delta(doc_len, n, pos, acc) do
-    remaining = doc_len - pos
-
-    StreamData.bind(StreamData.integer(0..2), fn kind ->
-      case kind do
-        0 ->
-          StreamData.bind(StreamData.integer(1..remaining), fn r ->
-            build_delta(doc_len, n - 1, pos + r, [%{"retain" => r} | acc])
-          end)
-
-        1 ->
-          StreamData.bind(StreamData.integer(1..remaining), fn d ->
-            build_delta(doc_len, n - 1, pos + d, [%{"delete" => d} | acc])
-          end)
-
-        2 ->
-          StreamData.bind(StreamData.string(?a..?z, min_length: 1, max_length: 3), fn s ->
-            build_delta(doc_len, n - 1, pos, [%{"insert" => s} | acc])
-          end)
-      end
-    end)
-  end
-
-  defp two_deltas_over(string) do
-    StreamData.bind(delta_over(string), fn a ->
-      StreamData.bind(delta_over(string), fn b -> StreamData.constant({a, b}) end)
-    end)
-  end
+  defp put_attributes(op, attributes) when attributes == %{}, do: op
+  defp put_attributes(op, attributes), do: Map.put(op, "attributes", attributes)
 end
