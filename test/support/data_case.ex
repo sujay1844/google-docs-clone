@@ -27,6 +27,15 @@ defmodule GoogleDocsClone.DataCase do
     end
   end
 
+  @doc "A document that anyone can edit, unless `fields` say otherwise."
+  def document_fixture(id, fields \\ []) do
+    empty = ~s({"ops": [{"insert": "\\n"}]})
+
+    %GoogleDocsClone.Documents{id: id, delta: empty, base: empty, link_role: "editor"}
+    |> struct!(fields)
+    |> GoogleDocsClone.Repo.insert!()
+  end
+
   setup tags do
     GoogleDocsClone.DataCase.setup_sandbox(tags)
     :ok

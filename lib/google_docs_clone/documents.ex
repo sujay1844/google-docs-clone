@@ -2,7 +2,7 @@ defmodule GoogleDocsClone.Documents do
   use Ecto.Schema
   import Ecto.Query
 
-  alias GoogleDocsClone.Repo
+  alias GoogleDocsClone.{Markdown, Repo, Sharing}
 
   @primary_key {:id, :string, autogenerate: false}
   @derive {Phoenix.Param, key: :id}
@@ -17,14 +17,33 @@ defmodule GoogleDocsClone.Documents do
     # Where the document's history starts. The operations after `base_revision` lead to `delta`.
     field :base, :string
     field :base_revision, :integer, default: 0
+    # Documents made without an account have no owner.
+    field :owner_id, :id
+    # What everyone who has the link can do, or nil when it takes more than the link.
+    field :link_role, :string
 
     timestamps(type: :utc_datetime)
   end
 
-  @doc "The documents with these ids, in the same order and without their content."
+  @doc "Creates an empty document. It's private, unless nobody owns it."
+  def create(user) do
+    empty = "" |> Markdown.plain() |> Jason.encode!()
+
+    Repo.insert!(%__MODULE__{
+      id: Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false),
+      delta: empty,
+      base: empty,
+      content: "\n",
+      owner_id: user && user.id,
+      link_role: if(user, do: nil, else: "editor")
+    })
+  end
+
+  @doc "The documents with these ids that anyone can open, in the same order and without their content."
   def list(ids) do
     documents =
       from(d in __MODULE__, where: d.id in ^ids, select: struct(d, [:id, :title, :updated_at]))
+      |> Sharing.visible(nil)
       |> Repo.all()
       |> Map.new(&{&1.id, &1})
 

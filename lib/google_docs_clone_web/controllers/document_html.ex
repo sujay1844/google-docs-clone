@@ -1,7 +1,9 @@
 defmodule GoogleDocsCloneWeb.DocumentHTML do
   use GoogleDocsCloneWeb, :html
 
-  alias GoogleDocsClone.Documents
+  import Phoenix.HTML.Form, only: [options_for_select: 2]
+
+  alias GoogleDocsClone.{Documents, Sharing}
 
   embed_templates "document_html/*"
 
@@ -21,6 +23,10 @@ defmodule GoogleDocsCloneWeb.DocumentHTML do
       <path d={@path} />
     </svg>
     """
+  end
+
+  defp role_options do
+    options_for_select([{"Can view", "viewer"}, {"Can edit", "editor"}], "editor")
   end
 
   defp inline_formats do

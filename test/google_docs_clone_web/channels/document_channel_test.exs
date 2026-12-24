@@ -1,12 +1,13 @@
 defmodule GoogleDocsCloneWeb.DocumentChannelTest do
   use GoogleDocsCloneWeb.ChannelCase
 
-  alias GoogleDocsClone.{Repo, Documents, DocumentServer}
+  alias GoogleDocsClone.{Accounts, Repo, Documents, DocumentServer, Sharing}
   alias GoogleDocsClone.Accounts.User
 
   setup do
     doc_id = "doc-" <> Integer.to_string(System.unique_integer([:positive]))
 
+    document_fixture(doc_id)
     {:ok, %{revision: base}} = DocumentServer.snapshot(doc_id)
 
     on_exit(fn ->
@@ -176,13 +177,94 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
   test "a logged-in user joins under their account's name", %{doc_id: doc_id} do
     {:ok, _, _} =
       GoogleDocsCloneWeb.DocumentSocket
-      |> socket("user_b", %{user: %User{id: 1, name: "Bob"}})
+      |> socket("user_b", %{user: %User{id: 1, name: "Bob", email: "bob@example.com"}})
       |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id, %{
         "client_id" => "client-b",
         "name" => "Ann"
       })
 
     assert_push "presence_state", %{"client-b" => %{metas: [%{name: "Bob"}]}}
+  end
+
+  describe "with a private document" do
+    setup do
+      [ann, bob] =
+        for name <- ~w(ann bob),
+            do: Accounts.save_user(%{google_id: name, email: "#{name}@example.com", name: name})
+
+      %{private_id: Documents.create(ann).id, ann: ann, bob: bob}
+    end
+
+    test "only people with access can join", %{private_id: id, ann: ann, bob: bob} do
+      assert {:ok, %{role: "owner"}, _} = join_as(id, ann)
+      for user <- [bob, nil], do: assert({:error, %{reason: "no_access"}} = join_as(id, user))
+      assert {:error, %{reason: "no_access"}} = join_as("missing", ann)
+
+      :ok = Sharing.set_member(id, bob.email, "viewer")
+      assert {:ok, %{role: "viewer"}, _} = join_as(id, bob)
+    end
+
+    test "viewers can't change anything", %{private_id: id, bob: bob} do
+      :ok = Sharing.set_member(id, bob.email, "viewer")
+      {:ok, _, socket} = join_as(id, bob)
+
+      push(socket, "operation", %{
+        "delta" => %{"ops" => [%{"insert" => "x"}]},
+        "revision" => 0,
+        "id" => "op-1"
+      })
+
+      assert_push "error", %{reason: "forbidden", id: "op-1"}
+
+      for {event, payload} <- [
+            {"title", %{"title" => "x"}},
+            {"sharing", %{}},
+            {"sharing:link", %{"role" => "editor"}},
+            {"sharing:member", %{"email" => "c@example.com", "role" => "editor"}}
+          ] do
+        ref = push(socket, event, payload)
+        assert_reply ref, :error, %{reason: "forbidden"}
+      end
+
+      assert %{revision: 0, title: "", link_role: nil} = Repo.get!(Documents, id)
+      ref = push(socket, "sync", %{"revision" => 0})
+      assert_reply ref, :ok, %{operations: []}
+    end
+
+    test "editors can't change who has access", %{private_id: id, bob: bob} do
+      :ok = Sharing.set_member(id, bob.email, "editor")
+      {:ok, _, socket} = join_as(id, bob)
+      ref = push(socket, "title", %{"title" => "Mine"})
+      assert_reply ref, :ok
+      ref = push(socket, "sharing:link", %{"role" => "editor"})
+      assert_reply ref, :error, %{reason: "forbidden"}
+    end
+
+    test "losing access ends the connection", %{private_id: id, ann: ann, bob: bob} do
+      Process.flag(:trap_exit, true)
+      {:ok, _, owner} = join_as(id, ann)
+      ref = push(owner, "sharing:member", %{"email" => bob.email, "role" => "editor"})
+      assert_reply ref, :ok, %{members: [%{email: "bob@example.com", role: "editor"}]}
+      {:ok, _, %{channel_pid: pid}} = join_as(id, bob)
+
+      ref = push(owner, "sharing:member", %{"email" => bob.email, "role" => "viewer"})
+      assert_reply ref, :ok, _
+      assert_push "access", %{role: "viewer"}
+
+      ref = push(owner, "sharing:member", %{"email" => bob.email, "role" => nil})
+      assert_reply ref, :ok, %{members: []}
+      assert_push "access", %{role: nil}
+      assert_receive {:EXIT, ^pid, _}
+    end
+
+    defp join_as(id, user) do
+      GoogleDocsCloneWeb.DocumentSocket
+      |> socket("user", %{user: user})
+      |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> id, %{
+        "client_id" => "client-#{System.unique_integer()}",
+        "name" => "Someone"
+      })
+    end
   end
 
   test "malformed payload pushes an error", %{sender: sender} do

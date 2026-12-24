@@ -2,19 +2,27 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   use Phoenix.Channel
   require Logger
 
-  alias GoogleDocsClone.DocumentServer
+  alias GoogleDocsClone.{DocumentServer, Sharing}
   alias GoogleDocsCloneWeb.Presence
 
   @max_name_length 40
   @max_title_length 200
 
+  # Sent to everyone in a document after its owner changes who can do what.
+  intercept ["access_changed"]
+
   @impl true
-  def join("document:" <> _id, %{"client_id" => client_id, "name" => name}, socket)
+  def join("document:" <> id, %{"client_id" => client_id, "name" => name}, socket)
       when is_binary(client_id) and is_binary(name) do
-    send(self(), :after_join)
     user = socket.assigns[:user]
-    name = if user, do: user.name, else: String.slice(name, 0, @max_name_length)
-    {:ok, assign(socket, client_id: client_id, name: name)}
+
+    if role = Sharing.role(id, user) do
+      send(self(), :after_join)
+      name = if user, do: user.name, else: String.slice(name, 0, @max_name_length)
+      {:ok, %{role: role}, assign(socket, client_id: client_id, name: name, role: role)}
+    else
+      {:error, %{reason: "no_access"}}
+    end
   end
 
   def join(_topic, _params, _socket), do: {:error, %{reason: "client_id_and_name_required"}}
@@ -32,13 +40,38 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   end
 
   @impl true
-  def handle_in(
-        "operation",
-        %{"delta" => delta, "revision" => base, "id" => op_id} = _payload,
-        socket
-      )
-      when is_integer(base) and base >= 0 and is_binary(op_id) do
-    "document:" <> doc_id = socket.topic
+  def handle_out("access_changed", _payload, socket) do
+    role = socket |> document_id() |> Sharing.role(socket.assigns[:user])
+    push(socket, "access", %{role: role})
+    if role, do: {:noreply, assign(socket, role: role)}, else: {:stop, :normal, socket}
+  end
+
+  @impl true
+  def handle_in(event, payload, socket) do
+    if allowed?(event, socket.assigns.role),
+      do: handle_event(event, payload, socket),
+      else: refuse(event, payload, socket)
+  end
+
+  defp allowed?(event, role) when event in ~w(operation title), do: Sharing.can_edit?(role)
+  defp allowed?("sharing" <> _, role), do: role == "owner"
+  defp allowed?(_event, _role), do: true
+
+  # Edits get no replies, so their errors are sent separately.
+  defp refuse("operation", payload, socket) do
+    push(socket, "error", %{reason: "forbidden", id: payload["id"]})
+    {:noreply, socket}
+  end
+
+  defp refuse(_event, _payload, socket), do: {:reply, {:error, %{reason: "forbidden"}}, socket}
+
+  defp handle_event(
+         "operation",
+         %{"delta" => delta, "revision" => base, "id" => op_id} = _payload,
+         socket
+       )
+       when is_integer(base) and base >= 0 and is_binary(op_id) do
+    doc_id = document_id(socket)
 
     case DocumentServer.apply_delta(doc_id, op_id, delta, base) do
       :ok ->
@@ -51,29 +84,28 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     end
   end
 
-  def handle_in("operation", _payload, socket) do
+  defp handle_event("operation", _payload, socket) do
     push(socket, "error", %{reason: "malformed_operation"})
     {:noreply, socket}
   end
 
   # Clients call this after every (re)join to fetch operations they missed.
-  def handle_in("sync", %{"revision" => revision}, socket)
-      when is_integer(revision) and revision >= 0 do
-    "document:" <> doc_id = socket.topic
+  defp handle_event("sync", %{"revision" => revision}, socket)
+       when is_integer(revision) and revision >= 0 do
+    doc_id = document_id(socket)
     {:ok, %{title: title}} = DocumentServer.snapshot(doc_id)
     operations = DocumentServer.operations_since(doc_id, revision)
     {:reply, {:ok, %{title: title, operations: operations}}, socket}
   end
 
-  def handle_in("title", %{"title" => title}, socket) when is_binary(title) do
-    "document:" <> doc_id = socket.topic
-    :ok = DocumentServer.set_title(doc_id, String.slice(title, 0, @max_title_length))
+  defp handle_event("title", %{"title" => title}, socket) when is_binary(title) do
+    :ok = DocumentServer.set_title(document_id(socket), String.slice(title, 0, @max_title_length))
     {:reply, :ok, socket}
   end
 
   # `revision` tells other clients which version of the document `range` refers to.
-  def handle_in("cursor", %{"revision" => revision, "range" => range}, socket)
-      when is_integer(revision) do
+  defp handle_event("cursor", %{"revision" => revision, "range" => range}, socket)
+       when is_integer(revision) do
     broadcast_from!(socket, "cursor", %{
       id: socket.assigns.client_id,
       revision: revision,
@@ -83,11 +115,34 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     {:noreply, socket}
   end
 
+  defp handle_event("sharing", _payload, socket) do
+    {:reply, {:ok, socket |> document_id() |> Sharing.settings()}, socket}
+  end
+
+  defp handle_event("sharing:link", %{"role" => role}, socket) do
+    socket |> document_id() |> Sharing.set_link_role(role) |> reply_sharing(socket)
+  end
+
+  defp handle_event("sharing:member", %{"email" => email, "role" => role}, socket)
+       when is_binary(email) do
+    socket |> document_id() |> Sharing.set_member(email, role) |> reply_sharing(socket)
+  end
+
+  defp reply_sharing({:error, message}, socket),
+    do: {:reply, {:error, %{reason: message}}, socket}
+
+  defp reply_sharing(:ok, socket) do
+    broadcast!(socket, "access_changed", %{})
+    {:reply, {:ok, socket |> document_id() |> Sharing.settings()}, socket}
+  end
+
   # The lowest color number nobody else in the document has.
   defp free_color(socket) do
     used = for {_, %{metas: metas}} <- Presence.list(socket), %{color: color} <- metas, do: color
     0 |> Stream.iterate(&(&1 + 1)) |> Enum.find(&(&1 not in used))
   end
+
+  defp document_id(%{topic: "document:" <> id}), do: id
 
   defp cursor_range(nil), do: nil
 

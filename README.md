@@ -45,7 +45,7 @@ To start your Phoenix server locally, you need to have Elixir, Erlang and Node.j
 
 # Logging in with Google
 
-The app works without accounts. To let people log in, which keeps their list of documents and shows their name on their cursor:
+The app works without accounts. Anyone who has the link to a document can edit it then. To let people log in, which gives them private documents to share with others, keeps their list of documents and shows their name on their cursor:
 
 1. Create a project in the [Google Cloud console](https://console.cloud.google.com/auth/overview) and set up its consent screen for external users. Only the default name and email access is needed, so Google doesn't have to review the app.
 2. Under Audience, publish the app so that anyone can log in.

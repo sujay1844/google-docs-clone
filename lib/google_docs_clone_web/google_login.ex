@@ -15,7 +15,8 @@ defmodule GoogleDocsCloneWeb.GoogleLogin do
   def fetch_profile(conn, params, session_params) do
     config = conn |> config() |> Keyword.put(:session_params, session_params)
 
-    with {:ok, %{user: claims}} <- Google.callback(config, params) do
+    # Documents are shared by email address, so it has to be really theirs.
+    with {:ok, %{user: %{"email_verified" => true} = claims}} <- Google.callback(config, params) do
       name = claims["name"] || claims["email"] |> String.split("@") |> hd()
 
       {:ok,
@@ -24,6 +25,9 @@ defmodule GoogleDocsCloneWeb.GoogleLogin do
          email: claims["email"],
          name: String.slice(name, 0, @max_name_length)
        }}
+    else
+      {:ok, _} -> {:error, :email_not_verified}
+      error -> error
     end
   end
 

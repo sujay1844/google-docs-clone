@@ -1,0 +1,19 @@
+<main class="mx-auto grid min-h-[80vh] max-w-md content-center gap-4 p-6 text-center">
+  <h1 class="text-2xl font-semibold">You can't open this document</h1>
+  <p class="text-slate-700">
+    It doesn't exist, or it isn't shared with {if @current_user,
+      do: @current_user.email,
+      else: "you"}. {if @google_login,
+      do: "If someone sent you this link, log in with the account they shared it with.",
+      else: "Ask whoever sent you this link to share it."}
+  </p>
+  <div class="flex flex-wrap items-center justify-center gap-4">
+    <.form :if={@google_login} for={%{}} action={~p"/log-in"}>
+      <input type="hidden" name="document" value={@id} />
+      <button class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+        Continue with Google
+      </button>
+    </.form>
+    <a href={~p"/"} class="text-blue-700 hover:underline">All documents</a>
+  </div>
+</main>

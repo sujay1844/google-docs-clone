@@ -7,15 +7,16 @@ defmodule GoogleDocsCloneWeb.UserAuth do
   alias GoogleDocsClone.{Accounts, Documents, DocumentVisit}
   alias GoogleDocsCloneWeb.Endpoint
 
-  @doc "Logs the user in and adds the documents opened in this browser to their list."
+  @doc "Logs the user in, back at the document they came from, and adds the documents opened in this browser to their list."
   def log_in_user(conn, user) do
     documents = conn |> get_session(:recent_documents, []) |> Documents.list()
     DocumentVisit.record(user, Enum.map(documents, & &1.id))
+    document = get_session(conn, :log_in_for_document)
 
     conn
     |> renew_session()
     |> put_session(:user_token, Accounts.create_session_token(user))
-    |> redirect(to: ~p"/")
+    |> redirect(to: if(document, do: ~p"/document/#{document}", else: ~p"/"))
   end
 
   def log_out_user(conn) do

@@ -21,6 +21,7 @@ defmodule GoogleDocsCloneWeb.ChannelCase do
     quote do
       # Import conveniences for testing with channels
       import Phoenix.ChannelTest
+      import GoogleDocsClone.DataCase, only: [document_fixture: 1, document_fixture: 2]
       import GoogleDocsCloneWeb.ChannelCase
 
       # The default endpoint for testing
