@@ -156,6 +156,9 @@
   .ql-snow .ql-editor blockquote {
     @apply my-0 border-s-4 border-slate-300 py-1 ps-4 text-slate-700;
   }
+  .ql-snow .ql-editor blockquote + p {
+    @apply mt-2;
+  }
   .ql-snow .ql-editor .ql-code-block-container {
     @apply my-3 rounded-lg bg-slate-900 p-4 font-mono text-sm leading-relaxed text-slate-100;
   }
