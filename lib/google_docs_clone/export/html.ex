@@ -16,7 +16,16 @@ defmodule GoogleDocsClone.Export.HTML do
     {"code", "code"}
   ]
 
-  def file(title, delta) do
+  # The file has everything in it, so that it also works without this app.
+  def file(title, delta, images) do
+    delta =
+      Export.map_images(delta, fn url ->
+        case images do
+          %{^url => image} -> "data:#{image.content_type};base64,#{Base.encode64(image.data)}"
+          _ -> url
+        end
+      end)
+
     [
       ~s(<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n),
       ~s(<meta name="viewport" content="width=device-width, initial-scale=1">\n),
@@ -104,8 +113,9 @@ defmodule GoogleDocsClone.Export.HTML do
 
   defp run({%{"image" => url}, format}, links?) do
     width = if width = format["width"], do: [~s( width="), escape(width), ~s(")], else: ""
+    alt = escape(format["alt"] || "")
 
-    [~s(<img src="), escape(url), ~s(" alt="), escape(format["alt"] || ""), ~s("), width, ">"]
+    [~s(<img loading="lazy" src="), escape(url), ~s(" alt="), alt, ~s("), width, ">"]
     |> link(format, links?)
   end
 

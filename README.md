@@ -1,6 +1,6 @@
 # Google Docs Clone
 
-This project is a collaborative document editor which allows multiple people to write and format documents in real-time, with changes being synchronized across all clients. Markdown works while typing: `# ` starts a heading, `- ` a list, `[] ` a to-do list, `> ` a quote, ` ``` ` a code block, `---` a divider, and `**bold**`, `_italic_`, `~~strikethrough~~` and `` `code` `` format text.
+This project is a collaborative document editor which allows multiple people to write and format documents in real-time, with changes being synchronized across all clients. Markdown works while typing: `# ` starts a heading, `- ` a list, `[] ` a to-do list, `> ` a quote, ` ``` ` a code block, `---` a divider, and `**bold**`, `_italic_`, `~~strikethrough~~` and `` `code` `` format text. Pictures can be pasted, dropped or picked, and are kept in the database with everything else.
 
 - Frontend: The frontend text editor is powered by Quill.js, a powerful, rich text editor. Used here because it provides consistent APIs for obtaining and applying deltas to the document.
 - Backend: The server-side logic is handled by Phoenix, which provides real-time communication via Channels (web-sockets). SQLite is used as a database to store operations on each document.

@@ -1,7 +1,7 @@
 defmodule GoogleDocsCloneWeb.DocumentController do
   use GoogleDocsCloneWeb, :controller
 
-  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit, Export}
+  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit, Export, Image}
   alias GoogleDocsClone.{Markdown, Sharing, Templates}
   alias GoogleDocsCloneWeb.GoogleLogin
 
@@ -77,7 +77,8 @@ defmodule GoogleDocsCloneWeb.DocumentController do
   def export(conn, %{"id" => id, "format" => format}) do
     with role when role != nil <- Sharing.role(id, conn.assigns.current_user),
          {:ok, %{title: title, delta: delta}} <- DocumentServer.snapshot(id),
-         %{} = file <- title |> Documents.display_title() |> Export.file(delta, format) do
+         title = Documents.display_title(title),
+         %{} = file <- Export.file(title, delta, format, Image.in_document(delta)) do
       content = {:binary, IO.iodata_to_binary(file.content)}
       send_download(conn, content, filename: file.name, content_type: file.type)
     else
