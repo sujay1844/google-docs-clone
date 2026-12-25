@@ -8,44 +8,47 @@ defmodule Pagejam.Templates do
      """
      # Meeting notes
 
-     **Date:**
+     **Date:** Monday, 10:30 am
 
-     **People:**
+     **People:** Ananya, Karthik, Imran, Deepa (from a cab near Silk Board)
 
      ## Agenda
 
-     1. What happened since last time
-     2. What we need to decide
+     1. Payments that time out at lunch
+     2. Who is on call over Dasara
 
      ## Notes
 
-     - Write down what matters, not everything
+     - UPI is slowest between 1 and 2 pm. Try again once, then tell the user.
+     - No deploys after 4 pm on Friday, not even small ones
 
      ## Next steps
 
-     - [ ] Who does what by when
+     - [ ] Karthik fixes the flaky payment test by Wednesday
+     - [ ] Ananya shares the on-call list before the long weekend
      """},
     {"plan", "Project plan",
      """
      # Project plan
 
-     > In one sentence: what will be different when this is done?
+     > In one sentence: nobody has to ask "what's for lunch?" on Slack again.
 
      ## Goals
 
-     - The most important result
-     - What we leave out on purpose
+     - Order lunch for the whole team in under a minute
+     - Split the bill over UPI
+     - Left out on purpose: settling dosa or biryani
 
      ## Milestones
 
      | Milestone | Who | When |
      | --- | --- | --- |
-     | First version | | |
-     | Everyone can use it | | |
+     | Our team orders with it | Meera | End of June |
+     | The whole floor uses it | Imran | Before Diwali |
 
      ## Risks
 
-     1. What could go wrong, and what we do then
+     1. It rains at 5 and everyone leaves early, so demos are in the morning
      """},
     {"todo", "To-do list",
      """
@@ -53,17 +56,19 @@ defmodule Pagejam.Templates do
 
      ## Today
 
-     - [ ] The one thing that has to happen
-     - [ ] Something small
-     - [x] Make a list
+     - [ ] Review Karthik's PR before he asks again
+     - [ ] Recharge the metro card
+     - [x] Filter coffee
 
      ## This week
 
-     - [ ] Something that can wait
+     - [ ] Upgrade Postgres on staging
+     - [ ] Ask the landlord about the deposit, again
 
      ## Someday
 
-     - [ ] Something nice
+     - [ ] Nandi Hills at sunrise
+     - [ ] Finish that side project
      """}
   ]
   @names Enum.map(@templates, fn {name, title, _} -> {name, title} end)

@@ -52,7 +52,7 @@ test("searching finds documents while typing", async () => {
 test("templates and Markdown files make new documents", async () => {
   await page.getByRole("button", { name: "To-do list" }).click();
   await saved(page);
-  await expect(editor(page).locator("li[data-list=unchecked]").first()).toHaveText("The one thing that has to happen");
+  await expect(editor(page).locator("li[data-list=unchecked]").first()).toHaveText("Review Karthik's PR before he asks again");
 
   await page.goto("/");
   const file = { name: "Notes.md", mimeType: "text/markdown", buffer: Buffer.from("# Hello\n\n- **one**\n- two\n") };
