@@ -1,6 +1,7 @@
 defmodule GoogleDocsClone.DocumentServer do
   @moduledoc """
-  One GenServer per document. Serializes the read-modify-write cycle for
+  One GenServer per document, which can be a design too. The changes to both work the
+  same way, see `Documents.type/1`. Serializes the read-modify-write cycle for
   applying deltas: load current state, transform the incoming delta against
   any operations newer than the client's base revision, persist the result,
   bump the revision, broadcast the transformed delta to everyone on the document.
@@ -10,7 +11,7 @@ defmodule GoogleDocsClone.DocumentServer do
   require Logger
   import Ecto.Query
 
-  alias GoogleDocsClone.{Repo, Documents, Operations, Delta, Markdown}
+  alias GoogleDocsClone.{Repo, Documents, Operations, Delta, Design, Markdown}
   alias GoogleDocsCloneWeb.Endpoint
 
   @registry GoogleDocsClone.DocumentRegistry
@@ -58,7 +59,7 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   @doc "How a document came to be: what it started as, and every operation since then."
-  @spec history(String.t()) :: %{base: Delta.delta(), operations: [struct()]}
+  @spec history(String.t()) :: %{base: Delta.delta() | Design.design(), operations: [struct()]}
   def history(id) do
     # Makes sure that documents from before rich text have been converted.
     {:ok, _} = snapshot(id)
@@ -100,7 +101,13 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   @spec snapshot(String.t()) ::
-          {:ok, %{title: String.t(), delta: Delta.delta(), revision: non_neg_integer()}}
+          {:ok,
+           %{
+             kind: String.t(),
+             title: String.t(),
+             delta: Delta.delta() | Design.design(),
+             revision: non_neg_integer()
+           }}
           | {:error, :not_found}
   def snapshot(id) do
     with {:ok, _pid} <- ensure_started(id) do
@@ -130,8 +137,8 @@ defmodule GoogleDocsClone.DocumentServer do
   def init(id) do
     if doc = Repo.get(Documents, id) do
       doc = upgrade(doc)
-      state = %{id: id, title: doc.title, delta: Jason.decode!(doc.delta), revision: doc.revision}
-      {:ok, state, @idle_timeout}
+      state = Map.take(doc, [:id, :kind, :title, :revision])
+      {:ok, Map.put(state, :delta, Jason.decode!(doc.delta)), @idle_timeout}
     else
       {:stop, :not_found}
     end
@@ -143,26 +150,27 @@ defmodule GoogleDocsClone.DocumentServer do
       base_revision > state.revision ->
         {:reply, {:error, :base_revision_in_future}, state, @idle_timeout}
 
-      not Delta.valid?(delta) ->
+      not type(state).valid?(delta) ->
         {:reply, {:error, :invalid_delta}, state, @idle_timeout}
 
       Repo.get_by(Operations, document_id: state.id, op_id: op_id) ->
         {:reply, :ok, state, @idle_timeout}
 
       true ->
-        commit(op_id, transform_against_newer(delta, state.id, base_revision), author, state)
+        commit(op_id, transform_against_newer(delta, state, base_revision), author, state)
     end
   end
 
   def handle_call({:restore, revision, author}, _from, state) do
+    type = type(state)
     %{base: base, operations: operations} = load_history(state.id)
     {before, later} = Enum.split_while(operations, &(&1.revision <= revision))
-    {:ok, target} = Delta.apply(base, compose(before))
+    {:ok, target} = type.apply(base, compose(before, type))
+    change = later |> compose(type) |> type.invert(target)
 
-    case later |> compose() |> Delta.invert(target) do
-      %{"ops" => []} -> {:reply, :ok, state, @idle_timeout}
-      change -> commit("restore-#{revision}-#{state.revision}", change, author, state)
-    end
+    if change == type.nothing(),
+      do: {:reply, :ok, state, @idle_timeout},
+      else: commit("restore-#{revision}-#{state.revision}", change, author, state)
   end
 
   def handle_call({:set_title, title}, _from, state) do
@@ -172,7 +180,7 @@ defmodule GoogleDocsClone.DocumentServer do
   end
 
   def handle_call(:snapshot, _from, state) do
-    {:reply, {:ok, Map.take(state, [:title, :delta, :revision])}, state, @idle_timeout}
+    {:reply, {:ok, Map.take(state, [:kind, :title, :delta, :revision])}, state, @idle_timeout}
   end
 
   @impl true
@@ -181,13 +189,15 @@ defmodule GoogleDocsClone.DocumentServer do
 
   ## helpers
 
-  defp compose(operations), do: operations |> Enum.map(& &1.delta) |> Delta.compose_all()
+  defp type(%{kind: kind}), do: Documents.type(kind)
+
+  defp compose(operations, type), do: operations |> Enum.map(& &1.delta) |> type.compose_all()
 
   defp commit(op_id, transformed, author, state) do
-    with {:ok, new_delta} <- Delta.apply(state.delta, transformed),
+    with {:ok, new_delta} <- type(state).apply(state.delta, transformed),
          :ok <- check_size(new_delta, state.delta),
          new_revision = state.revision + 1,
-         :ok <- save(state.id, new_delta, new_revision, transformed, op_id, author) do
+         :ok <- save(state, new_delta, new_revision, transformed, op_id, author) do
       # Includes the sender, which recognizes its own `id` and treats it as an ack.
       Endpoint.broadcast("document:" <> state.id, "operation", %{
         delta: transformed,
@@ -214,24 +224,24 @@ defmodule GoogleDocsClone.DocumentServer do
   defp encoded_size(delta), do: delta |> Jason.encode_to_iodata!() |> IO.iodata_length()
 
   # The database can be busy, or the disk full. That says nothing about the edit.
-  defp save(id, delta, revision, change, op_id, author) do
-    save!(id, delta, revision, change, op_id, author)
+  defp save(document, delta, revision, change, op_id, author) do
+    save!(document, delta, revision, change, op_id, author)
     :ok
   rescue
     error ->
-      Logger.error("Failed to save #{id}: #{Exception.message(error)}")
+      Logger.error("Failed to save #{document.id}: #{Exception.message(error)}")
       {:error, :not_saved}
   end
 
-  defp save!(id, delta, revision, change, op_id, author, more \\ []) do
+  defp save!(%{id: id, kind: kind}, delta, revision, change, op_id, author, more \\ []) do
     {:ok, _} =
       Repo.transaction(fn ->
         update_document(
           id,
           [
             delta: Jason.encode!(delta),
-            content: Delta.text(delta),
-            preview: Documents.preview(delta),
+            content: Documents.type(kind).text(delta),
+            preview: Documents.preview(kind, delta),
             revision: revision
           ] ++ more
         )
@@ -260,15 +270,15 @@ defmodule GoogleDocsClone.DocumentServer do
     delta = Markdown.to_delta(doc.content || "")
     change = Delta.replace(original, delta)
     base = [base: Jason.encode!(original), base_revision: doc.revision || 0]
-    save!(doc.id, delta, base[:base_revision] + 1, change, "upgrade", %{}, base)
+    save!(doc, delta, base[:base_revision] + 1, change, "upgrade", %{}, base)
     Repo.get!(Documents, doc.id)
   end
 
   defp upgrade(doc), do: doc
 
-  defp transform_against_newer(delta, id, base_revision) do
-    id
+  defp transform_against_newer(delta, state, base_revision) do
+    state.id
     |> operations_since(base_revision)
-    |> Enum.reduce(delta, fn %{delta: old}, acc -> Delta.transform(old, acc, true) end)
+    |> Enum.reduce(delta, fn %{delta: old}, acc -> type(state).transform(old, acc, true) end)
   end
 end

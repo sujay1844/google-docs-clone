@@ -1,0 +1,50 @@
+<div id="save-error" role="alert" hidden class="bg-red-100 p-4 text-red-900">
+  Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
+</div>
+
+<div id="no-access" role="alert" hidden class="bg-red-100 p-4 text-red-900">
+  You no longer have access to this {@kind}.
+</div>
+
+<header class="flex items-center gap-1.5 px-3 pt-2 md:gap-3 md:px-4">
+  <a
+    href={~p"/"}
+    aria-label="All documents"
+    title="All documents"
+    class="grid size-10 shrink-0 place-items-center rounded-lg text-blue-600 hover:bg-slate-200"
+  >
+    <.logo class="size-7" />
+  </a>
+  <div class="flex min-w-0 flex-1 flex-col items-start md:flex-row md:items-baseline md:gap-2">
+    <input
+      id="title"
+      value={@title}
+      placeholder={"Untitled #{@kind}"}
+      aria-label={"#{String.capitalize(@kind)} title"}
+      maxlength="200"
+      autocomplete="off"
+      class="field-sizing-content max-w-full min-w-0 truncate rounded px-1.5 py-0.5 text-lg font-medium placeholder:text-slate-500 hover:bg-white focus:bg-white md:min-w-40"
+    />
+    <span id="view-only" hidden class="mx-1.5 rounded bg-slate-200 px-2 text-sm">View only</span>
+    <span id="status" role="status" class="px-1.5 text-sm text-slate-600"></span>
+  </div>
+  <ul id="people" aria-label={"People in this #{@kind}"} class="flex shrink-0 gap-0.5"></ul>
+  <a
+    id="open-history"
+    href={~p"/document/#{@id}/history"}
+    aria-label="Version history"
+    title="Version history"
+    class="grid size-9 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-200 max-md:hidden"
+  >
+    <span class="size-5"><.icon path="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></span>
+  </a>
+  {render_slot(@inner_block)}
+  <.document_menu id={@id} kind={@kind} role={@role} more={@menu} />
+  <button
+    id="share"
+    type="button"
+    class="shrink-0 cursor-pointer rounded-full bg-blue-600 px-4 py-1.5 font-medium text-white hover:bg-blue-700"
+  >
+    Share
+  </button>
+</header>

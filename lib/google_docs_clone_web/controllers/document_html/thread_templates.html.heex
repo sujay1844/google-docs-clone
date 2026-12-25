@@ -1,0 +1,30 @@
+<template id="thread">
+  <li class="thread">
+    <p data-orphaned hidden class="pb-1 text-slate-600">{@gone}</p>
+    <blockquote data-quote hidden class="mb-2 border-s-2 border-amber-400 ps-2 text-slate-600">
+    </blockquote>
+    <ul data-comments class="grid gap-3"></ul>
+    <form class="grid gap-2 pt-3">
+      <textarea
+        rows="1"
+        maxlength="5000"
+        class="field-sizing-content max-h-60 min-h-10 w-full resize-none rounded-md border border-slate-400 bg-white px-2.5 py-2"
+      ></textarea>
+      <button class="cursor-pointer justify-self-start rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700">
+        Comment
+      </button>
+    </form>
+    <p role="alert" class="text-red-700 not-empty:pt-2"></p>
+    <div data-actions class="-ms-1.5 not-empty:pt-2"></div>
+  </li>
+</template>
+
+<template id="comment">
+  <li>
+    <header class="flex flex-wrap items-baseline gap-x-2">
+      <strong data-author class="font-semibold wrap-anywhere"></strong>
+      <time class="grow text-xs text-slate-600"></time>
+    </header>
+    <p data-body class="whitespace-pre-wrap wrap-anywhere"></p>
+  </li>
+</template>

@@ -1,33 +1,34 @@
 import Delta from "quill-delta";
-import { allowEditing, canEdit, canOpen, pauseEditing } from "./access";
-import { followEdit, receiveThreads, startComments } from "./comments";
-import { channel, join } from "./document_socket";
+import { allowEditing, canEdit, watchAccess } from "./access";
+import { followEdit, receiveThreads, setCommentRole, startComments } from "./comments";
+import { channel } from "./document_socket";
 import { quill } from "./editor";
 import { composed } from "./quill";
-import { clientId } from "./identity";
-import { onArrival, showCursor, transformCursors } from "./people";
+import { onArrival } from "./people";
+import { openSession } from "./session";
 import { watchInlineShortcuts } from "./shortcuts";
-import { canKeep, forgetTab, saveTab, takeClosedTabs, updateTab } from "./storage";
-import { Sync } from "./sync";
-import { startTitle, syncTitle, unsentTitle } from "./title";
+import { showCursor, transformCursors } from "./text_cursors";
+import { setDefaultTitle } from "./title";
 
 const CURSOR_THROTTLE_MS = 50;
-const KEEP_DELAY_MS = 250;
+const MAX_FIRST_LINE = 80;
 
-const status = document.getElementById("status");
+const formatting = document.getElementById("formatting");
 const earlyCursors = new Map(); // Cursors that refer to operations we don't have yet
 let cursorTimer = null;
-let keepTimer = null;
-let isKept = canKeep;
 
-const decodeBase64 = (text) =>
-  new TextDecoder().decode(Uint8Array.from(atob(text), (char) => char.charCodeAt(0)));
+watchAccess(({ role, canEdit, isEnabled }) => {
+  quill.enable(isEnabled);
+  formatting.hidden = !canEdit;
+  setCommentRole(role);
+  if (!role) quill.setContents([], "api");
+});
 
-const showStatus = () => {
-  status.dataset.saved = sync.saved;
-  if (!channel.canPush()) status.textContent = isKept ? "Offline, kept on this device" : "Offline";
-  else status.textContent = sync.saved ? "Saved" : "Saving…";
-};
+// A document without a title goes by its first line, see documents.ex.
+quill.on("text-change", () => {
+  const firstLine = quill.getText().match(/\S.*/)?.[0].slice(0, MAX_FIRST_LINE).toWellFormed().trim();
+  setDefaultTitle(firstLine || "Untitled document");
+});
 
 const sendCursor = () => {
   cursorTimer ??= setTimeout(() => {
@@ -38,52 +39,23 @@ const sendCursor = () => {
   }, CURSOR_THROTTLE_MS);
 };
 
-const keep = () => {
-  clearTimeout(keepTimer);
-  keepTimer = null;
-  const { document_id, user_id } = window.props;
-  const { revision, unsent } = sync;
-  const contents = quill.getContents().ops;
-  saveTab({ document: document_id, user: user_id, revision, unsent, contents, title: unsentTitle() })
-    .then(() => true, () => false)
-    .then((succeeded) => {
-      isKept = succeeded;
-      showStatus();
-    });
-};
-const keepSoon = () => (keepTimer ??= setTimeout(keep, KEEP_DELAY_MS));
-
-const { own, others, title } = await takeClosedTabs({
-  document: window.props.document_id,
-  user: window.props.user_id,
-  revision: window.props.revision,
-  canEdit: canEdit(),
-}).catch((error) => {
-  console.warn("Couldn't look for edits that weren't sent:", error);
-  return { others: [] };
-});
-
-const send = (operation) => channel.canPush() && channel.push("operation", operation);
-const sync = new Sync({
-  revision: own?.revision ?? window.props.revision,
-  unsent: own?.unsent,
-  author: clientId,
-  send,
+const { sync, onEdit, connect } = await openSession({
+  load: (contents) => quill.setContents(contents, "api"),
+  contents: () => quill.getContents().ops,
   apply: (delta, author) => {
     quill.updateContents(delta, "api");
     transformCursors(delta, author);
     followEdit(delta);
-    keepSoon();
   },
-  onSaved: () => {
-    if (sync.saved) keepSoon();
-    else keep(); // The next edit is on its way. It must not be sent again with another id
-    sendCursor();
-    showStatus();
+  busy: () => (quill.composition.isComposing ? composed(quill) : null),
+  onOperation: () => {
+    earlyCursors.forEach(receiveCursor);
+    receiveThreads();
   },
+  onSaved: sendCursor,
+  onSynced: ({ threads }) => receiveThreads(threads),
+  onEnter: () => quill.focus(),
 });
-
-if (canOpen()) quill.setContents(own?.contents ?? JSON.parse(decodeBase64(window.props.delta)), "api");
 quill.history.clear();
 allowEditing();
 
@@ -93,12 +65,10 @@ quill.on("text-change", (delta, before, source) => {
   followEdit(delta);
   const correction = sync.edit(new Delta(delta), before);
   if (correction.length() > 0) quill.updateContents(correction, "api");
-  keepSoon();
-  showStatus();
+  onEdit();
 });
 watchInlineShortcuts(quill);
 startComments(sync);
-startTitle(title, keepSoon);
 if (canEdit() && quill.getLength() === 1) quill.focus({ preventScroll: true });
 
 const receiveCursor = (cursor) => {
@@ -112,75 +82,10 @@ const receiveCursor = (cursor) => {
   if (located !== undefined) showCursor(id, located);
 };
 
-// Edits from tabs that were closed before they could send them. They arrive here like
-// anyone else's.
-const closedTabs = others.map(({ id, revision, unsent }) => {
-  const leave = () => closedTabs.splice(closedTabs.indexOf(tab), 1);
-  const forget = () => {
-    leave();
-    forgetTab(id);
-  };
-  // The next edit is on its way. It must not be sent again with another id.
-  const onSaved = () =>
-    tab.saved ? forget() : updateTab(id, { revision: tab.revision, unsent: tab.unsent });
-  const tab = new Sync({ revision, unsent, author: clientId, send, apply() {}, onSaved });
-  return Object.assign(tab, { forget, leave });
-});
-
-const catchUp = (tab) =>
-  channel.push("sync", { revision: tab.revision }).receive("ok", ({ operations }) => {
-    operations.forEach((operation) => tab.receive(operation));
-    tab.resend();
-  });
-
-const held = []; // Operations that arrived while a character is being composed
-const receive = (operation) => {
-  if (quill.composition.isComposing) {
-    held.push(operation);
-    if (held.length === 1) composed(quill).then(() => held.splice(0).forEach(receive));
-    return;
-  }
-  [...closedTabs].forEach((tab) => tab.receive(operation));
-  sync.receive(operation);
-  earlyCursors.forEach(receiveCursor);
-  receiveThreads();
-};
-
 quill.on("selection-change", sendCursor);
 onArrival(sendCursor);
-channel.on("operation", receive);
 channel.on("cursor", receiveCursor);
-channel.onError(showStatus);
-
-// Runs on every (re)join: fetch what we missed, then resend any unconfirmed edit.
-join.receive("ok", () => {
-  closedTabs.forEach(catchUp);
-  channel
-    .push("sync", { revision: sync.revision })
-    .receive("ok", ({ title, operations, threads }) => {
-      syncTitle(title);
-      operations.forEach(receive);
-      receiveThreads(threads);
-      keep(); // Once it's sent, what we keep has to be the same edit
-      sync.resend();
-      sendCursor();
-      showStatus();
-    });
-});
-
-channel.on("error", ({ reason, id }) => {
-  console.error("server rejected operation:", reason);
-  const closedTab = closedTabs.find((tab) => tab.pendingId === id);
-  // This person may be able to edit again later. Other edits will never be accepted.
-  const forget = reason !== "forbidden";
-  if (closedTab) return forget ? closedTab.forget() : closedTab.leave();
-  pauseEditing({ forget });
-});
-
-// The last moment when a page is sure to run.
-document.addEventListener("visibilitychange", () => document.hidden && keepTimer && keep());
-addEventListener("beforeunload", (event) => !isKept && !sync.saved && event.preventDefault());
-keepSoon();
+connect();
 
 // For the browser tests and debugging.
 window.editor = quill;

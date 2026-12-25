@@ -1,0 +1,27 @@
+<dialog
+  id="preview"
+  aria-label="Preview"
+  class="m-0 h-dvh max-h-none w-dvw max-w-none bg-slate-200 open:grid open:grid-rows-[auto_minmax(0,1fr)]"
+>
+  <div class="flex items-center gap-2 border-b border-slate-300 bg-slate-50 px-3 py-2">
+    <div role="group" aria-label="Screen" class="mx-auto flex gap-1">
+      <button
+        :for={{label, width} <- [{"Computer", ""}, {"Tablet", "768"}, {"Phone", "390"}]}
+        type="button"
+        data-width={width}
+        aria-pressed={to_string(width == "")}
+        class="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium hover:bg-slate-200 aria-pressed:bg-blue-100 aria-pressed:text-blue-900"
+      >
+        {label}
+      </button>
+    </div>
+    <form method="dialog">
+      <button class="cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-slate-200">
+        Close
+      </button>
+    </form>
+  </div>
+  <div id="preview-area" class="overflow-auto">
+    <div id="preview-page"></div>
+  </div>
+</dialog>

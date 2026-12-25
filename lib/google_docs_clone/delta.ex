@@ -28,6 +28,9 @@ defmodule GoogleDocsClone.Delta do
   @spec wrap([op()]) :: %{required(String.t()) => [op()]}
   def wrap(ops), do: %{"ops" => ops}
 
+  @doc "A change that does nothing."
+  def nothing, do: wrap([])
+
   @doc "Whether `delta` contains only the operations and formats supported by this app."
   @spec valid?(term()) :: boolean()
   def valid?(%{"ops" => ops}) when is_list(ops), do: Enum.all?(ops, &valid_op?/1)

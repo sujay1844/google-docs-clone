@@ -2,12 +2,13 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   use Phoenix.Channel
   require Logger
 
-  alias GoogleDocsClone.{Comments, Delta, DocumentServer, Sharing}
+  alias GoogleDocsClone.{Comments, Design, Documents, DocumentServer, Sharing, Site}
   alias GoogleDocsClone.Comments.Comment
-  alias GoogleDocsCloneWeb.Presence
+  alias GoogleDocsCloneWeb.{GoogleLogin, Presence}
 
   @max_name_length 40
   @max_title_length 200
+  @max_shown_selection 200
 
   # Sent to everyone in a document after its owner changes who can do what.
   intercept ["access_changed"]
@@ -20,6 +21,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     if role = Sharing.role(id, user) do
       send(self(), :after_join)
       name = if user, do: user.name, else: String.slice(name, 0, @max_name_length)
+      name = if String.trim(name) == "", do: "Someone", else: name
       {:ok, %{role: role}, assign(socket, client_id: client_id, name: name, role: role)}
     else
       {:error, %{reason: "no_access"}}
@@ -56,6 +58,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
 
   defp allowed?(event, role) when event in ~w(operation title), do: Sharing.can_edit?(role)
   defp allowed?("sharing" <> _, role), do: role == "owner"
+  defp allowed?("site" <> _, role), do: Sharing.can_publish?(role, GoogleLogin.enabled?())
   defp allowed?("comment" <> _, role), do: Sharing.can_comment?(role)
   defp allowed?(_event, _role), do: true
 
@@ -99,10 +102,13 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   defp handle_event("sync", %{"revision" => revision}, socket)
        when is_integer(revision) and revision >= 0 do
     doc_id = document_id(socket)
-    {:ok, %{title: title}} = DocumentServer.snapshot(doc_id)
+    {:ok, %{title: title, kind: kind}} = DocumentServer.snapshot(doc_id)
     operations = DocumentServer.operations_since(doc_id, revision)
     can_edit? = Sharing.can_edit?(socket.assigns.role)
-    operations = if can_edit?, do: operations, else: without_deleted_text(operations)
+
+    operations =
+      if can_edit?, do: operations, else: without_deleted_text(operations, Documents.type(kind))
+
     threads = doc_id |> Comments.list() |> Enum.map(&render_thread/1)
     {:reply, {:ok, %{title: title, operations: operations, threads: threads}}, socket}
   end
@@ -122,6 +128,34 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     })
 
     {:noreply, socket}
+  end
+
+  # Where someone is in a design, what they selected, and what a drag or a slider is
+  # changing right now. That's only saved when they let go.
+  defp handle_event("cursor", %{"at" => at, "selection" => selection} = payload, socket)
+       when is_list(selection) do
+    draft = payload["draft"]
+    drafts? = Sharing.can_edit?(socket.assigns.role) and Design.valid?(draft)
+
+    broadcast_from!(socket, "cursor", %{
+      id: socket.assigns.client_id,
+      at: place(at),
+      selection: selection |> Enum.filter(&is_binary/1) |> Enum.take(@max_shown_selection),
+      draft: if(drafts?, do: draft)
+    })
+
+    {:noreply, socket}
+  end
+
+  defp handle_event("comment:start", %{"x" => x, "y" => y, "body" => body} = payload, socket)
+       when is_number(x) and is_number(y) do
+    layer = payload["layer"]
+    place = %{layer: if(Design.Layer.valid_id?(layer), do: layer), x: x, y: y}
+
+    socket
+    |> document_id()
+    |> Comments.start(place, comment(socket, body))
+    |> reply_thread(socket)
   end
 
   defp handle_event("comment:start", %{"body" => body} = payload, socket) do
@@ -166,14 +200,34 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     socket |> document_id() |> Sharing.set_member(email, role) |> reply_sharing(socket)
   end
 
+  defp handle_event("site", _payload, socket),
+    do: {:reply, {:ok, socket |> document_id() |> Site.get() |> render_site()}, socket}
+
+  defp handle_event("site:publish", _payload, socket) do
+    case socket |> document_id() |> Site.publish() do
+      {:ok, site} -> {:reply, {:ok, render_site(site)}, socket}
+      {:error, message} -> {:reply, {:error, %{reason: message}}, socket}
+    end
+  end
+
+  defp handle_event("site:unpublish", _payload, socket) do
+    socket |> document_id() |> Site.unpublish()
+    {:reply, {:ok, render_site(nil)}, socket}
+  end
+
+  defp render_site(nil), do: %{path: nil}
+
+  defp render_site(site),
+    do: %{path: "/p/" <> site.slug, revision: site.revision, at: site.updated_at}
+
   # The history is only for people who can edit. Others get all changes as one, which
   # doesn't have text that was deleted since. Clients still expect every revision.
-  defp without_deleted_text([]), do: []
+  defp without_deleted_text([], _type), do: []
 
-  defp without_deleted_text(operations) do
-    change = operations |> Enum.map(& &1.delta) |> Delta.compose_all()
+  defp without_deleted_text(operations, type) do
+    change = operations |> Enum.map(& &1.delta) |> type.compose_all()
     {earlier, [last]} = Enum.split(operations, -1)
-    Enum.map(earlier, &%{&1 | delta: Delta.wrap([])}) ++ [%{last | delta: change}]
+    Enum.map(earlier, &%{&1 | delta: type.nothing()}) ++ [%{last | delta: change}]
   end
 
   defp reply_sharing({:error, message}, socket),
@@ -216,7 +270,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
       end
 
     thread
-    |> Map.take([:id, :revision, :length, :quote, :resolved])
+    |> Map.take([:id, :revision, :length, :quote, :resolved, :layer, :x, :y])
     |> Map.merge(%{index: thread.position, comments: comments})
   end
 
@@ -245,6 +299,9 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   end
 
   defp document_id(%{topic: "document:" <> id}), do: id
+
+  defp place([x, y]) when is_number(x) and is_number(y), do: [x, y]
+  defp place(_), do: nil
 
   defp cursor_range(nil), do: nil
 

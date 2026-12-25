@@ -4,7 +4,7 @@
   closedby="any"
   class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl p-6 shadow-2xl backdrop:bg-slate-900/40"
 >
-  <h2 id="share-heading" class="pb-4 text-xl font-semibold">Share this document</h2>
+  <h2 id="share-heading" class="pb-4 text-xl font-semibold">Share this {@kind}</h2>
 
   <%= if @role == "owner" do %>
     <form id="share-form" class="flex flex-wrap gap-2">
@@ -56,8 +56,8 @@
   <% else %>
     <p class="text-slate-700">
       {if Sharing.can_edit?(@link_role),
-        do: "Anyone with the link can edit this document.",
-        else: "Only the owner can change who can open this document."}
+        do: "Anyone with the link can edit this #{@kind}.",
+        else: "Only the owner can change who can open this #{@kind}."}
     </p>
   <% end %>
 

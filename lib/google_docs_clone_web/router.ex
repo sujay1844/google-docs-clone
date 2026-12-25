@@ -13,6 +13,11 @@ defmodule GoogleDocsCloneWeb.Router do
     plug :fetch_current_user
   end
 
+  pipeline :public do
+    plug :accepts, ["html"]
+    plug :put_secure_browser_headers
+  end
+
   pipeline :images do
     plug :put_secure_browser_headers
   end
@@ -36,6 +41,14 @@ defmodule GoogleDocsCloneWeb.Router do
     get "/auth/google/callback", UserController, :google_callback
     get "/invite", UserController, :invite
     post "/invite", UserController, :accept_invite
+  end
+
+  # Websites that were published. They don't get to see who's visiting.
+  scope "/p", GoogleDocsCloneWeb do
+    pipe_through :public
+
+    get "/:slug", SiteController, :show
+    get "/:slug/:path", SiteController, :show
   end
 
   scope "/images", GoogleDocsCloneWeb do

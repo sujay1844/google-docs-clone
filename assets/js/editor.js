@@ -1,8 +1,9 @@
 import Delta from "quill-delta";
 import { FORMATS, clean } from "./formats";
-import { IMAGE_TYPES, insertImages, startImageTools } from "./images";
+import { insertImages, startImageTools } from "./images";
 import Quill from "./quill";
 import { blockShortcuts } from "./shortcuts";
+import { IMAGE_TYPES } from "./upload";
 
 const insertDivider = () => {
   const { index } = quill.getSelection(true);

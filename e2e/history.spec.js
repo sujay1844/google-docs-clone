@@ -69,7 +69,7 @@ test("a document without edits says so instead of showing an empty timeline", as
   const page = await (await browser.newContext()).newPage();
   await newDocument(page);
   await page.getByRole("link", { name: "Version history" }).click();
-  await expect(page.getByText("Nothing has changed yet")).toBeVisible();
+  await expect(page.getByText("Nobody has edited this yet")).toBeVisible();
   for (const name of ["Play", "Restore this version"]) await expect(page.getByRole("button", { name })).toBeHidden();
 });
 
@@ -108,7 +108,7 @@ test("text that was deleted by mistake is one click away", async () => {
   await ann.keyboard.type("oops");
   await saved(ann);
   await ann.getByRole("link", { name: "Version history" }).click();
-  await expect(ann.locator("#sessions li")).toContainText(["Deleted a lot of text", "Bob"]);
+  await expect(ann.locator("#sessions li")).toContainText(["Deleted a lot", "Bob"]);
   await ann.locator("#sessions li button").last().click();
   await expect(editor(ann).locator("h1")).toHaveText("Our Plan");
   await ann.getByRole("button", { name: "Restore this version" }).click();

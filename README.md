@@ -9,6 +9,17 @@ The home page searches the titles and text of your documents. New ones can start
 
 Documents that were opened on a device before can be read and edited there without a connection. Edits are kept in the browser, also when the tab is closed, and sent once the document is open with a connection. Browsers only allow this on `https` addresses and `localhost`. Logging out removes the documents from the device.
 
+# Designs
+
+Next to documents there are designs: pages that several people draw together, and that can be published as a website. A design starts empty or from the Website template.
+
+- Frames, text, shapes and pictures go on a canvas. A frame can lay out what's in it as a row, a column or a grid, and change to a column on tablets or phones. Insert has whole sections, such as prices or a footer.
+- Anything can be made reusable. Its copies follow the original, except for what was changed in a copy.
+- Everyone sees each other's pointer, selection and dragging while it happens. Comments are pinned to a place in the design. Version history works like that of documents.
+- Preview shows the pages on a computer, a tablet and a phone. Publish gives them an address that anyone can open, also when the design is private. Later changes only show there after publishing again.
+
+The server makes the published pages without any scripts. The browser and the server each have their own code for how a layer looks, and a test compares the two, so that a website looks like its design.
+
 # How it works: Operational Transformation Algorithm
 
 Operational Transformation (OT) is a foundational technique for maintaining consistency in collaborative text editors. It enables multiple users to simultaneously edit shared documents by ensuring that operations (e.g., insert, delete) from different users are applied in a consistent order across all instances.
@@ -28,6 +39,8 @@ Operational Transformation (OT) is a foundational technique for maintaining cons
 3. **Transformations**: When operations conflict (e.g., two users edit the same text simultaneously), OT adjusts them using transformation functions. These functions modify operations so they integrate smoothly with concurrent changes, preserving the effects of all operations where possible.
 
 > Reference: David Sun, Steven Xia, Chengzheng Sun, and David Chen. 2004. Operational transformation for collaborative word processing. In Proceedings of the 2004 ACM conference on Computer supported cooperative work (CSCW '04). Association for Computing Machinery, New York, NY, USA, 437–446. https://doi.org/10.1145/1031607.1031681
+
+Designs work the same way, with other operations: adding, deleting and changing layers. When two people change the same property of a layer, such as its color, the last one wins. Text in a layer is merged like text in a document.
 
 # Getting Started
 

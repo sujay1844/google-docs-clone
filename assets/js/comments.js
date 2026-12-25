@@ -1,9 +1,9 @@
 import { channel } from "./document_socket";
 import { quill } from "./editor";
 import { transformAnchor } from "./sync";
+import { createCards, DRAFT } from "./thread_cards";
 
 const GAP = 8;
-const DRAFT = "draft";
 
 const panel = document.getElementById("comments");
 const list = document.getElementById("comment-list");
@@ -11,23 +11,12 @@ const page = document.getElementById("page");
 const addButton = document.getElementById("add-comment");
 const openButton = document.getElementById("open-comments");
 const showResolved = document.getElementById("show-resolved");
-const template = document.getElementById("thread");
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 const threads = new Map(); // Id -> thread, with `range` in local document positions
-const cards = new Map(); // Id -> element
-const rendered = new WeakMap(); // Element -> what it shows
 let early = []; // Threads about a version of the document that we don't have yet
 let activeId = null;
-let role = window.props.role;
 let sync = null;
 let frame = null;
-
-const canEdit = () => ["owner", "editor"].includes(role);
-const canComment = () => canEdit() || role === "commenter";
-const isMine = (comment) => comment.user_id && comment.user_id === window.props.user_id;
-const canDelete = (comment) =>
-  role === "owner" || isMine(comment) || (!comment.user_id && canEdit());
 
 const isVisible = (thread) => !thread.resolved || showResolved.checked;
 
@@ -55,118 +44,20 @@ const highlight = () => {
 
 /// Cards next to the text
 
-const button = (label, onClick) => {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "cursor-pointer rounded px-1.5 py-0.5 font-medium text-blue-700 hover:bg-slate-100";
-  element.textContent = label;
-  element.addEventListener("click", (event) => {
-    event.stopPropagation();
-    onClick();
-  });
-  return element;
-};
-
-const renderComment = (thread, comment) => {
-  const element = document.getElementById("comment").content.firstElementChild.cloneNode(true);
-  element.querySelector("[data-author]").textContent = comment.author;
-  const time = element.querySelector("time");
-  time.dateTime = comment.at;
-  time.textContent = dateFormat.format(new Date(comment.at));
-  element.querySelector("[data-body]").textContent = comment.body;
-  if (canDelete(comment)) {
-    const deletesReplies = comment === thread.comments[0] && thread.comments.length > 1;
-    element.querySelector("header").append(
-      button("Delete", () => {
-        if (deletesReplies && !confirm("Delete this comment and all replies to it?")) return;
-        push(thread, "comment:delete", { thread: thread.id, comment: comment.id });
-      }),
-    );
-  }
-  return element;
-};
-
-const showError = (id, message = "") => {
-  const error = cards.get(id)?.querySelector("[role=alert]");
-  if (error) error.textContent = message;
-};
-
-const push = (thread, event, payload) => {
-  showError(thread.id);
-  return channel
-    .push(event, payload)
-    .receive("error", ({ reason }) => showError(thread.id, reason))
-    .receive("timeout", () => showError(thread.id, "That wasn't sent. Check your connection."));
-};
-
-const submit = (thread, input) => {
-  const body = input.value.trim();
-  if (!body) return;
-  if (thread.id !== DRAFT) {
-    push(thread, "comment:reply", { thread: thread.id, body }).receive("ok", () => {
-      input.value = "";
-      layOut();
-    });
-    return;
-  }
+const startOf = (thread) => {
   // The server has to know the text before we can say where it is.
-  if (!sync.saved) {
-    showError(DRAFT, "Your last edits aren't saved yet. Try again in a moment.");
-    return;
-  }
-  push(thread, "comment:start", { ...thread.range, revision: sync.revision, body }).receive("ok", ({ id }) => {
-    remove(DRAFT);
-    activate(id);
-  });
+  if (!sync.saved) return { error: "Your last edits aren't saved yet. Try again in a moment." };
+  return { payload: { ...thread.range, revision: sync.revision } };
 };
 
-const createCard = (thread) => {
-  const card = template.content.firstElementChild.cloneNode(true);
-  const form = card.querySelector("form");
-  const input = form.querySelector("textarea");
-  input.placeholder = thread.id === DRAFT ? "Write a comment" : "Reply";
-  input.setAttribute("aria-label", input.placeholder);
-  form.querySelector("button").textContent = thread.id === DRAFT ? "Comment" : "Reply";
-
-  card.addEventListener("click", () => activate(thread.id, true));
-  card.addEventListener("focusin", () => activate(thread.id));
-  input.addEventListener("input", layOut);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit(threads.get(thread.id), input);
-    if (event.key === "Escape") activate(null);
-  });
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    submit(threads.get(thread.id), input);
-  });
-  return card;
-};
-
-const renderThread = (thread) => {
-  if (!cards.has(thread.id)) cards.set(thread.id, createCard(thread));
-  const card = cards.get(thread.id);
-  const orphaned = thread.range.length === 0;
-  card.querySelector("[data-quote]").textContent = thread.quote ?? "";
-  card.querySelector("[data-quote]").hidden = !thread.quote || !(orphaned || thread.resolved);
-  card.querySelector("[data-orphaned]").hidden = !orphaned;
-  // Leave the rest alone while someone types, so that text in it can be selected.
-  const state = [thread.comments, thread.resolved, role];
-  if (rendered.get(card)?.every((value, i) => value === state[i])) return;
-  rendered.set(card, state);
-  card.querySelector("[data-comments]").replaceChildren(
-    ...thread.comments.map((comment) => renderComment(thread, comment)),
-  );
-  const actions = card.querySelector("[data-actions]");
-  actions.replaceChildren();
-  if (thread.id === DRAFT) actions.append(button("Cancel", () => remove(DRAFT)));
-  if (thread.id !== DRAFT && (canEdit() || isMine(thread.comments[0]))) {
-    const resolve = () => {
-      if (!thread.resolved) activate(null);
-      push(thread, "comment:resolve", { thread: thread.id, resolved: !thread.resolved });
-    };
-    actions.append(button(thread.resolved ? "Reopen" : "Resolve", resolve));
-  }
-};
+const { cards, render: renderThread, setRole, canComment } = createCards({
+  threads,
+  startOf,
+  isGone: (thread) => thread.range.length === 0,
+  onActivate: (id, isClick) => activate(id, isClick),
+  onRemove: (id) => remove(id),
+  onResize: () => layOut(),
+});
 
 const inOrder = () =>
   [...threads.values()].filter(isVisible).sort((a, b) => a.range.index - b.range.index);
@@ -324,8 +215,8 @@ export const followEdit = (delta) => {
   });
 };
 
-export const setCommentRole = (newRole) => {
-  role = newRole;
+export const setCommentRole = (role) => {
+  setRole(role);
   panel.classList.toggle("read-only", !canComment());
   if (!role) threads.clear();
   render();

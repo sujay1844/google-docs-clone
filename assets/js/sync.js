@@ -6,17 +6,25 @@ const MAX_RECENT = 200;
 export const newId = () =>
   `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+// How to work with the changes to a text document. Designs have their own, see design/change.js.
+const textType = {
+  read: (ops) => new Delta(ops),
+  write: ({ ops }) => ops,
+  compose: (first, second) => first.compose(second),
+  transform: (done, change, cameFirst) => done.transform(change, cameFirst),
+};
+
 // Keeps a local document in step with the server, without knowing about the page.
 // One edit is on its way to the server at a time. Later edits wait in `buffer`.
 export class Sync {
   // `send` returns false when there's no connection. `unsent` is what `unsent` returned
   // for a tab that was closed.
-  constructor({ revision, author, send, apply, onSaved = () => {}, unsent = {} }) {
-    Object.assign(this, { revision, author, sendOperation: send, apply, onSaved });
-    this.pending = unsent.pending ? new Delta(unsent.pending) : null;
+  constructor({ type = textType, revision, author, send, apply, onSaved = () => {}, unsent = {} }) {
+    Object.assign(this, { type, revision, author, sendOperation: send, apply, onSaved });
+    this.pending = unsent.pending ? type.read(unsent.pending) : null;
     this.pendingId = unsent.pendingId ?? null; // The server echoes this id, so we recognize our own edit
     this.sent = Boolean(unsent.pending); // Maybe. We can't know that for a closed tab
-    this.buffer = unsent.buffer ? new Delta(unsent.buffer) : null;
+    this.buffer = unsent.buffer ? type.read(unsent.buffer) : null;
     this.waiting = new Map(); // Operations received ahead of the next revision
     this.recent = []; // Latest operations, for positions sent before them
   }
@@ -26,19 +34,25 @@ export class Sync {
   }
 
   get unsent() {
-    const { pending, pendingId, buffer } = this;
-    return { pending: pending?.ops, pendingId, buffer: buffer?.ops };
+    const { type, pending, pendingId, buffer } = this;
+    return { pending: pending && type.write(pending), pendingId, buffer: buffer && type.write(buffer) };
   }
 
-  // An edit that was already made to the local document, which was `before` until then.
+  // A change that was already made to the local document.
+  add(change) {
+    const { compose } = this.type;
+    // What was never sent can still change, which keeps text typed offline in one piece.
+    if (this.pending && !this.sent) this.pending = compose(this.pending, change);
+    else if (this.pending) this.buffer = this.buffer ? compose(this.buffer, change) : change;
+    else this.setPending(change);
+  }
+
+  // The same for text, which was `before` until this edit.
   // Returns what the document still needs to be the same as what's sent.
   edit(change, before) {
     const tidied = tidy(change, before);
     const delta = normalize(tidied);
-    // What was never sent can still change, which keeps text typed offline in one piece.
-    if (this.pending && !this.sent) this.pending = this.pending.compose(delta);
-    else if (this.pending) this.buffer = this.buffer ? this.buffer.compose(delta) : delta;
-    else this.setPending(delta);
+    this.add(delta);
     return tidied === change ? new Delta() : replaceHalves(before.compose(change));
   }
 
@@ -92,15 +106,15 @@ export class Sync {
       return;
     }
 
-    let remote = new Delta(operation.delta);
+    // The same two edits, each as it is after the other. The server's edit came first.
+    const { read, transform } = this.type;
+    const pass = (local, remote) => [transform(remote, local, true), transform(local, remote, false)];
+    let remote = read(operation.delta);
     if (this.pending) [this.pending, remote] = pass(this.pending, remote);
     if (this.buffer) [this.buffer, remote] = pass(this.buffer, remote);
     this.apply(remote, operation.id?.split("-")[0]);
   }
 }
-
-// The same two edits, each as it is after the other. The server's edit came first.
-const pass = (local, remote) => [remote.transform(local, true), local.transform(remote, false)];
 
 const textOf = ({ ops }) =>
   ops.map(({ insert }) => (typeof insert === "string" ? insert : "\0")).join("");

@@ -1,0 +1,1040 @@
+{
+ "sections": [
+  {
+   "id": "header",
+   "title": "Header",
+   "layer": {
+    "type": "frame",
+    "name": "Header",
+    "layout": "row",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 20,
+    "gap": 32,
+    "fill": "#ffffff",
+    "align": "center",
+    "justify": "between",
+    "stack": "never",
+    "children": [
+     {
+      "type": "text",
+      "text": "Northwind",
+      "size": 20,
+      "sh": "hug",
+      "font": "grotesk",
+      "weight": 700,
+      "color": "#0f172a",
+      "sw": "hug",
+      "name": "Name"
+     },
+     {
+      "type": "frame",
+      "layout": "row",
+      "sw": "hug",
+      "sh": "hug",
+      "children": [
+       {
+        "type": "text",
+        "text": "Features",
+        "size": 15,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "hug",
+        "weight": 500,
+        "name": "Features",
+        "phone": "hide"
+       },
+       {
+        "type": "text",
+        "text": "Reviews",
+        "size": 15,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "hug",
+        "weight": 500,
+        "name": "Reviews",
+        "phone": "hide"
+       },
+       {
+        "type": "text",
+        "text": "Contact",
+        "size": 15,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "hug",
+        "weight": 500,
+        "name": "Contact",
+        "phone": "hide"
+       },
+       {
+        "type": "frame",
+        "layout": "row",
+        "sw": "hug",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "text",
+          "text": "Get started",
+          "size": 16,
+          "sh": "hug",
+          "weight": 600,
+          "color": "#ffffff",
+          "sw": "hug",
+          "name": "Label"
+         }
+        ],
+        "name": "Button",
+        "padX": 22,
+        "padY": 12,
+        "radius": 10,
+        "align": "center",
+        "justify": "center",
+        "stack": "never",
+        "fill": "#4f46e5"
+       }
+      ],
+      "name": "Menu",
+      "gap": 28,
+      "align": "center",
+      "stack": "never"
+     }
+    ]
+   }
+  },
+  {
+   "id": "hero",
+   "title": "Opening",
+   "layer": {
+    "type": "frame",
+    "name": "Opening",
+    "layout": "row",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 88,
+    "gap": 64,
+    "fill": "#ffffff",
+    "align": "center",
+    "stack": "tablet",
+    "children": [
+     {
+      "type": "frame",
+      "layout": "column",
+      "sw": "fill",
+      "sh": "hug",
+      "children": [
+       {
+        "type": "text",
+        "text": "Say what you do in one clear line",
+        "size": 60,
+        "sh": "hug",
+        "font": "grotesk",
+        "weight": 700,
+        "color": "#0f172a",
+        "lineHeight": 1.12,
+        "spacing": -1.2,
+        "sw": "fill",
+        "tag": "h1",
+        "name": "Headline"
+       },
+       {
+        "type": "text",
+        "text": "Two or three sentences about who this is for and why it helps them. Keep it short, people decide quickly.",
+        "size": 20,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "fill",
+        "lineHeight": 1.5,
+        "name": "Introduction"
+       },
+       {
+        "type": "frame",
+        "layout": "row",
+        "sw": "hug",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "frame",
+          "layout": "row",
+          "sw": "hug",
+          "sh": "hug",
+          "children": [
+           {
+            "type": "text",
+            "text": "Get started",
+            "size": 16,
+            "sh": "hug",
+            "weight": 600,
+            "color": "#ffffff",
+            "sw": "hug",
+            "name": "Label"
+           }
+          ],
+          "name": "Button",
+          "padX": 22,
+          "padY": 12,
+          "radius": 10,
+          "align": "center",
+          "justify": "center",
+          "stack": "never",
+          "fill": "#4f46e5"
+         },
+         {
+          "type": "frame",
+          "layout": "row",
+          "sw": "hug",
+          "sh": "hug",
+          "children": [
+           {
+            "type": "text",
+            "text": "See how it works",
+            "size": 16,
+            "sh": "hug",
+            "weight": 600,
+            "color": "#0f172a",
+            "sw": "hug",
+            "name": "Label"
+           }
+          ],
+          "name": "Second button",
+          "padX": 22,
+          "padY": 12,
+          "radius": 10,
+          "align": "center",
+          "justify": "center",
+          "stack": "never",
+          "fill": "#ffffff",
+          "border": "#cbd5e1"
+         }
+        ],
+        "name": "Buttons",
+        "gap": 12,
+        "wrap": true,
+        "stack": "never"
+       }
+      ],
+      "name": "Words",
+      "gap": 24
+     },
+     {
+      "type": "image",
+      "name": "Picture",
+      "fill": "#818cf8",
+      "gradient": "#f0abfc",
+      "angle": 135,
+      "radius": 20,
+      "h": 440,
+      "sw": "fill"
+     }
+    ]
+   }
+  },
+  {
+   "id": "features",
+   "title": "Three features",
+   "layer": {
+    "type": "frame",
+    "name": "Three features",
+    "layout": "column",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 72,
+    "gap": 48,
+    "fill": "#f8fafc",
+    "children": [
+     {
+      "type": "text",
+      "text": "Why people choose us",
+      "size": 40,
+      "sh": "hug",
+      "font": "grotesk",
+      "weight": 700,
+      "color": "#0f172a",
+      "lineHeight": 1.12,
+      "spacing": -0.8,
+      "sw": "fill",
+      "tag": "h2",
+      "textAlign": "center",
+      "name": "Heading"
+     },
+     {
+      "type": "frame",
+      "name": "List",
+      "layout": "grid",
+      "columns": 3,
+      "gap": 24,
+      "sw": "fill",
+      "sh": "hug",
+      "stack": "tablet",
+      "children": [
+       {
+        "type": "frame",
+        "layout": "column",
+        "sw": "fill",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "ellipse",
+          "name": "Icon",
+          "w": 44,
+          "h": 44,
+          "fill": "#c7d2fe"
+         },
+         {
+          "type": "text",
+          "text": "Quick to start",
+          "size": 22,
+          "sh": "hug",
+          "font": "grotesk",
+          "weight": 700,
+          "color": "#0f172a",
+          "lineHeight": 1.12,
+          "spacing": 0,
+          "sw": "fill",
+          "tag": "h3",
+          "name": "Title"
+         },
+         {
+          "type": "text",
+          "text": "Tell people how little it takes to begin, with a number if you have one.",
+          "size": 16,
+          "sh": "hug",
+          "color": "#475569",
+          "sw": "fill",
+          "lineHeight": 1.6,
+          "name": "Text"
+         }
+        ],
+        "name": "Feature",
+        "gap": 12,
+        "padX": 28,
+        "padY": 28,
+        "radius": 16,
+        "fill": "#ffffff",
+        "border": "#e2e8f0"
+       },
+       {
+        "type": "frame",
+        "layout": "column",
+        "sw": "fill",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "ellipse",
+          "name": "Icon",
+          "w": 44,
+          "h": 44,
+          "fill": "#fbcfe8"
+         },
+         {
+          "type": "text",
+          "text": "Works anywhere",
+          "size": 22,
+          "sh": "hug",
+          "font": "grotesk",
+          "weight": 700,
+          "color": "#0f172a",
+          "lineHeight": 1.12,
+          "spacing": 0,
+          "sw": "fill",
+          "tag": "h3",
+          "name": "Title"
+         },
+         {
+          "type": "text",
+          "text": "Name the places and devices where this works, so nobody has to ask.",
+          "size": 16,
+          "sh": "hug",
+          "color": "#475569",
+          "sw": "fill",
+          "lineHeight": 1.6,
+          "name": "Text"
+         }
+        ],
+        "name": "Feature",
+        "gap": 12,
+        "padX": 28,
+        "padY": 28,
+        "radius": 16,
+        "fill": "#ffffff",
+        "border": "#e2e8f0"
+       },
+       {
+        "type": "frame",
+        "layout": "column",
+        "sw": "fill",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "ellipse",
+          "name": "Icon",
+          "w": 44,
+          "h": 44,
+          "fill": "#bbf7d0"
+         },
+         {
+          "type": "text",
+          "text": "Help from people",
+          "size": 22,
+          "sh": "hug",
+          "font": "grotesk",
+          "weight": 700,
+          "color": "#0f172a",
+          "lineHeight": 1.12,
+          "spacing": 0,
+          "sw": "fill",
+          "tag": "h3",
+          "name": "Title"
+         },
+         {
+          "type": "text",
+          "text": "Say who answers when something goes wrong, and how fast.",
+          "size": 16,
+          "sh": "hug",
+          "color": "#475569",
+          "sw": "fill",
+          "lineHeight": 1.6,
+          "name": "Text"
+         }
+        ],
+        "name": "Feature",
+        "gap": 12,
+        "padX": 28,
+        "padY": 28,
+        "radius": 16,
+        "fill": "#ffffff",
+        "border": "#e2e8f0"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "picture",
+   "title": "Picture and text",
+   "layer": {
+    "type": "frame",
+    "name": "Picture and text",
+    "layout": "row",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 72,
+    "gap": 64,
+    "fill": "#ffffff",
+    "align": "center",
+    "stack": "tablet",
+    "children": [
+     {
+      "type": "image",
+      "name": "Picture",
+      "fill": "#38bdf8",
+      "gradient": "#4f46e5",
+      "angle": 135,
+      "radius": 20,
+      "sw": "fill",
+      "h": 380
+     },
+     {
+      "type": "frame",
+      "layout": "column",
+      "sw": "fill",
+      "sh": "hug",
+      "children": [
+       {
+        "type": "text",
+        "text": "Show it, then explain it",
+        "size": 40,
+        "sh": "hug",
+        "font": "grotesk",
+        "weight": 700,
+        "color": "#0f172a",
+        "lineHeight": 1.12,
+        "spacing": -0.8,
+        "sw": "fill",
+        "tag": "h2",
+        "name": "Heading"
+       },
+       {
+        "type": "text",
+        "text": "Put a picture of your work on the left and use this space for the story behind it. Click the picture to use your own.",
+        "size": 18,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "fill",
+        "lineHeight": 1.6,
+        "name": "Text"
+       },
+       {
+        "type": "frame",
+        "layout": "row",
+        "sw": "hug",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "text",
+          "text": "Read more",
+          "size": 16,
+          "sh": "hug",
+          "weight": 600,
+          "color": "#0f172a",
+          "sw": "hug",
+          "name": "Label"
+         }
+        ],
+        "name": "Button",
+        "padX": 22,
+        "padY": 12,
+        "radius": 10,
+        "align": "center",
+        "justify": "center",
+        "stack": "never",
+        "fill": "#ffffff",
+        "border": "#cbd5e1"
+       }
+      ],
+      "name": "Words",
+      "gap": 20
+     }
+    ]
+   }
+  },
+  {
+   "id": "review",
+   "title": "Quote",
+   "layer": {
+    "type": "frame",
+    "name": "Quote",
+    "layout": "column",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 72,
+    "gap": 20,
+    "fill": "#eef2ff",
+    "children": [
+     {
+      "type": "text",
+      "text": "“They had it working in an afternoon. We should have done this a year ago.”",
+      "size": 32,
+      "sh": "hug",
+      "font": "lora",
+      "color": "#0f172a",
+      "sw": "fill",
+      "textAlign": "center",
+      "lineHeight": 1.4,
+      "name": "Quote"
+     },
+     {
+      "type": "text",
+      "text": "Alex Kim, Bakery on the corner",
+      "size": 16,
+      "sh": "hug",
+      "color": "#475569",
+      "sw": "fill",
+      "textAlign": "center",
+      "name": "Who"
+     }
+    ]
+   }
+  },
+  {
+   "id": "prices",
+   "title": "Prices",
+   "layer": {
+    "type": "frame",
+    "name": "Prices",
+    "layout": "column",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 72,
+    "gap": 48,
+    "fill": "#ffffff",
+    "children": [
+     {
+      "type": "text",
+      "text": "Simple prices",
+      "size": 40,
+      "sh": "hug",
+      "font": "grotesk",
+      "weight": 700,
+      "color": "#0f172a",
+      "lineHeight": 1.12,
+      "spacing": -0.8,
+      "sw": "fill",
+      "tag": "h2",
+      "textAlign": "center",
+      "name": "Heading"
+     },
+     {
+      "type": "frame",
+      "name": "Plans",
+      "layout": "grid",
+      "columns": 3,
+      "gap": 24,
+      "sw": "fill",
+      "sh": "hug",
+      "stack": "tablet",
+      "children": [
+       {
+        "type": "frame",
+        "layout": "column",
+        "sw": "fill",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "text",
+          "text": "Free",
+          "size": 18,
+          "sh": "hug",
+          "weight": 600,
+          "color": "#0f172a",
+          "sw": "fill",
+          "name": "Name"
+         },
+         {
+          "type": "text",
+          "text": "$0",
+          "size": 44,
+          "sh": "hug",
+          "font": "grotesk",
+          "weight": 700,
+          "color": "#0f172a",
+          "lineHeight": 1.12,
+          "spacing": -0.88,
+          "sw": "fill",
+          "name": "Price"
+         },
+         {
+          "type": "text",
+          "text": "For trying it out by yourself.",
+          "size": 16,
+          "sh": "hug",
+          "color": "#475569",
+          "sw": "fill",
+          "lineHeight": 1.6,
+          "name": "Text"
+         },
+         {
+          "type": "frame",
+          "layout": "row",
+          "sw": "hug",
+          "sh": "hug",
+          "children": [
+           {
+            "type": "text",
+            "text": "Choose Free",
+            "size": 16,
+            "sh": "hug",
+            "weight": 600,
+            "color": "#0f172a",
+            "sw": "hug",
+            "name": "Label"
+           }
+          ],
+          "name": "Button",
+          "padX": 22,
+          "padY": 12,
+          "radius": 10,
+          "align": "center",
+          "justify": "center",
+          "stack": "never",
+          "fill": "#ffffff",
+          "border": "#cbd5e1"
+         }
+        ],
+        "name": "Plan",
+        "gap": 16,
+        "padX": 32,
+        "padY": 32,
+        "radius": 16,
+        "fill": "#ffffff",
+        "border": "#e2e8f0",
+        "borderWidth": 1
+       },
+       {
+        "type": "frame",
+        "layout": "column",
+        "sw": "fill",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "text",
+          "text": "Team",
+          "size": 18,
+          "sh": "hug",
+          "weight": 600,
+          "color": "#0f172a",
+          "sw": "fill",
+          "name": "Name"
+         },
+         {
+          "type": "text",
+          "text": "$12",
+          "size": 44,
+          "sh": "hug",
+          "font": "grotesk",
+          "weight": 700,
+          "color": "#0f172a",
+          "lineHeight": 1.12,
+          "spacing": -0.88,
+          "sw": "fill",
+          "name": "Price"
+         },
+         {
+          "type": "text",
+          "text": "For groups that work on it every day.",
+          "size": 16,
+          "sh": "hug",
+          "color": "#475569",
+          "sw": "fill",
+          "lineHeight": 1.6,
+          "name": "Text"
+         },
+         {
+          "type": "frame",
+          "layout": "row",
+          "sw": "hug",
+          "sh": "hug",
+          "children": [
+           {
+            "type": "text",
+            "text": "Choose Team",
+            "size": 16,
+            "sh": "hug",
+            "weight": 600,
+            "color": "#ffffff",
+            "sw": "hug",
+            "name": "Label"
+           }
+          ],
+          "name": "Button",
+          "padX": 22,
+          "padY": 12,
+          "radius": 10,
+          "align": "center",
+          "justify": "center",
+          "stack": "never",
+          "fill": "#4f46e5"
+         }
+        ],
+        "name": "Plan",
+        "gap": 16,
+        "padX": 32,
+        "padY": 32,
+        "radius": 16,
+        "fill": "#ffffff",
+        "border": "#4f46e5",
+        "borderWidth": 2
+       },
+       {
+        "type": "frame",
+        "layout": "column",
+        "sw": "fill",
+        "sh": "hug",
+        "children": [
+         {
+          "type": "text",
+          "text": "Company",
+          "size": 18,
+          "sh": "hug",
+          "weight": 600,
+          "color": "#0f172a",
+          "sw": "fill",
+          "name": "Name"
+         },
+         {
+          "type": "text",
+          "text": "$40",
+          "size": 44,
+          "sh": "hug",
+          "font": "grotesk",
+          "weight": 700,
+          "color": "#0f172a",
+          "lineHeight": 1.12,
+          "spacing": -0.88,
+          "sw": "fill",
+          "name": "Price"
+         },
+         {
+          "type": "text",
+          "text": "For when you need more than one team.",
+          "size": 16,
+          "sh": "hug",
+          "color": "#475569",
+          "sw": "fill",
+          "lineHeight": 1.6,
+          "name": "Text"
+         },
+         {
+          "type": "frame",
+          "layout": "row",
+          "sw": "hug",
+          "sh": "hug",
+          "children": [
+           {
+            "type": "text",
+            "text": "Choose Company",
+            "size": 16,
+            "sh": "hug",
+            "weight": 600,
+            "color": "#0f172a",
+            "sw": "hug",
+            "name": "Label"
+           }
+          ],
+          "name": "Button",
+          "padX": 22,
+          "padY": 12,
+          "radius": 10,
+          "align": "center",
+          "justify": "center",
+          "stack": "never",
+          "fill": "#ffffff",
+          "border": "#cbd5e1"
+         }
+        ],
+        "name": "Plan",
+        "gap": 16,
+        "padX": 32,
+        "padY": 32,
+        "radius": 16,
+        "fill": "#ffffff",
+        "border": "#e2e8f0",
+        "borderWidth": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "action",
+   "title": "Call to action",
+   "layer": {
+    "type": "frame",
+    "name": "Call to action",
+    "layout": "column",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 72,
+    "gap": 20,
+    "fill": "#4f46e5",
+    "align": "center",
+    "gradient": "#7c3aed",
+    "angle": 120,
+    "children": [
+     {
+      "type": "text",
+      "text": "Ready when you are",
+      "size": 44,
+      "sh": "hug",
+      "font": "grotesk",
+      "weight": 700,
+      "color": "#ffffff",
+      "lineHeight": 1.12,
+      "spacing": -0.88,
+      "sw": "fill",
+      "tag": "h2",
+      "textAlign": "center",
+      "name": "Heading"
+     },
+     {
+      "type": "text",
+      "text": "Say what happens after they click.",
+      "size": 18,
+      "sh": "hug",
+      "sw": "fill",
+      "textAlign": "center",
+      "color": "#e0e7ff",
+      "name": "Text"
+     },
+     {
+      "type": "frame",
+      "layout": "row",
+      "sw": "hug",
+      "sh": "hug",
+      "children": [
+       {
+        "type": "text",
+        "text": "Get started",
+        "size": 16,
+        "sh": "hug",
+        "weight": 600,
+        "color": "#0f172a",
+        "sw": "hug",
+        "name": "Label"
+       }
+      ],
+      "name": "Button",
+      "padX": 22,
+      "padY": 12,
+      "radius": 10,
+      "align": "center",
+      "justify": "center",
+      "stack": "never",
+      "fill": "#ffffff",
+      "border": "#cbd5e1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "footer",
+   "title": "Footer",
+   "layer": {
+    "type": "frame",
+    "name": "Footer",
+    "layout": "row",
+    "sw": "fill",
+    "sh": "hug",
+    "padX": 80,
+    "padY": 32,
+    "gap": 32,
+    "fill": "#ffffff",
+    "align": "center",
+    "justify": "between",
+    "children": [
+     {
+      "type": "text",
+      "text": "© Northwind",
+      "size": 15,
+      "sh": "hug",
+      "color": "#475569",
+      "sw": "hug",
+      "name": "Copyright"
+     },
+     {
+      "type": "frame",
+      "layout": "row",
+      "sw": "hug",
+      "sh": "hug",
+      "children": [
+       {
+        "type": "text",
+        "text": "Email",
+        "size": 15,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "hug",
+        "name": "Email"
+       },
+       {
+        "type": "text",
+        "text": "Privacy",
+        "size": 15,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "hug",
+        "name": "Privacy"
+       }
+      ],
+      "name": "Links",
+      "gap": 24,
+      "stack": "never"
+     }
+    ]
+   }
+  }
+ ],
+ "elements": [
+  {
+   "id": "button",
+   "title": "Button",
+   "layer": {
+    "type": "frame",
+    "layout": "row",
+    "sw": "hug",
+    "sh": "hug",
+    "children": [
+     {
+      "type": "text",
+      "text": "Button",
+      "size": 16,
+      "sh": "hug",
+      "weight": 600,
+      "color": "#ffffff",
+      "sw": "hug",
+      "name": "Label"
+     }
+    ],
+    "name": "Button",
+    "padX": 22,
+    "padY": 12,
+    "radius": 10,
+    "align": "center",
+    "justify": "center",
+    "stack": "never",
+    "fill": "#4f46e5"
+   }
+  },
+  {
+   "id": "card",
+   "title": "Card",
+   "layer": {
+    "type": "frame",
+    "name": "Card",
+    "layout": "column",
+    "w": 320,
+    "sh": "hug",
+    "fill": "#ffffff",
+    "radius": 16,
+    "border": "#e2e8f0",
+    "shadow": "medium",
+    "clip": true,
+    "children": [
+     {
+      "type": "image",
+      "name": "Picture",
+      "fill": "#fbbf24",
+      "gradient": "#f472b6",
+      "angle": 135,
+      "radius": 0,
+      "sw": "fill",
+      "h": 180
+     },
+     {
+      "type": "frame",
+      "layout": "column",
+      "sw": "fill",
+      "sh": "hug",
+      "children": [
+       {
+        "type": "text",
+        "text": "Card title",
+        "size": 22,
+        "sh": "hug",
+        "font": "grotesk",
+        "weight": 700,
+        "color": "#0f172a",
+        "lineHeight": 1.12,
+        "spacing": 0,
+        "sw": "fill",
+        "name": "Title"
+       },
+       {
+        "type": "text",
+        "text": "A short text about what this is.",
+        "size": 16,
+        "sh": "hug",
+        "color": "#475569",
+        "sw": "fill",
+        "lineHeight": 1.5,
+        "name": "Text"
+       }
+      ],
+      "name": "Words",
+      "gap": 8,
+      "padX": 20,
+      "padY": 20
+     }
+    ]
+   }
+  }
+ ]
+}

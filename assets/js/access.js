@@ -1,10 +1,7 @@
 import { channel, join } from "./document_socket";
-import { quill } from "./editor";
-import { setCommentRole } from "./comments";
 import { forgetPage } from "./offline";
 import { forgetSent, stopSaving } from "./storage";
 
-const formatting = document.getElementById("formatting");
 const title = document.getElementById("title");
 const openHistory = document.getElementById("open-history");
 const viewOnly = document.getElementById("view-only");
@@ -14,19 +11,23 @@ const noAccess = document.getElementById("no-access");
 
 let role = window.props.role;
 let isReady = false; // Whether the document has been loaded
+let onChange = () => {};
 
 export const canOpen = () => Boolean(role);
 export const canEdit = () => ["owner", "editor"].includes(role);
 
 const update = () => {
-  quill.enable(isReady && canEdit() && saveError.hidden);
-  formatting.hidden = !canEdit();
   openHistory.hidden = !canEdit();
   title.readOnly = !canEdit();
   viewOnly.hidden = canEdit();
   viewOnly.textContent = role === "commenter" ? "Can comment" : "View only";
-  setCommentRole(role);
   noAccess.hidden = Boolean(role);
+  onChange({ role, canEdit: canEdit(), isEnabled: isReady && canEdit() && saveError.hidden });
+};
+
+export const watchAccess = (listener) => {
+  onChange = listener;
+  update();
 };
 
 const setRole = (newRole) => {
@@ -39,7 +40,6 @@ const setRole = (newRole) => {
   forgetSent(window.props.document_id);
   forgetPage();
   channel.leave();
-  quill.setContents([], "api");
 };
 
 // After an edit was refused, what's here differs from the saved document.
@@ -53,7 +53,6 @@ channel.on("access", ({ role }) => setRole(role));
 join
   .receive("ok", ({ role }) => setRole(role))
   .receive("error", ({ reason }) => reason === "no_access" && setRole(null));
-update();
 
 export const allowEditing = () => {
   isReady = true;
