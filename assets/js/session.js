@@ -1,5 +1,5 @@
 import { canEdit, canOpen, pauseEditing } from "./access";
-import { channel, join } from "./document_socket";
+import { channel, connect as openSocket, join } from "./document_socket";
 import { clientId } from "./identity";
 import { canKeep, forgetTab, saveTab, takeClosedTabs, updateTab } from "./storage";
 import { Sync } from "./sync";
@@ -146,6 +146,7 @@ export const openSession = async ({ type, load, contents, apply, busy = () => nu
     document.addEventListener("visibilitychange", () => document.hidden && keepTimer && keep());
     addEventListener("beforeunload", (event) => !isKept && !sync.saved && event.preventDefault());
     keepSoon();
+    openSocket();
   };
 
   const onEdit = () => {

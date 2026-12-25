@@ -66,6 +66,7 @@ test("access can change while someone has the design open", async ({ browser }) 
 test("a published website is public while its design stays private", async ({ browser }) => {
   await ann.getByRole("button", { name: "Publish", exact: true }).click();
   await ann.locator("#publish-now").click();
+  await expect(ann.locator("#site-link")).toBeVisible();
   const address = await ann.locator("#site-link").getAttribute("href");
   const stranger = await (await browser.newContext()).newPage();
   await stranger.goto(address);

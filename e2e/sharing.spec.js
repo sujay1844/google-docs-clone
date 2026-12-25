@@ -98,7 +98,7 @@ test("people can be given another role or removed", async ({ browser }) => {
   await expect(ann.getByRole("dialog").getByRole("listitem")).toHaveCount(0);
 
   await bob.goto("/");
-  await expect(bob.getByText("Documents you open")).toBeVisible();
+  await expect(bob.getByText("Documents and designs you open")).toBeVisible();
 });
 
 test("logging out closes your private documents", async () => {

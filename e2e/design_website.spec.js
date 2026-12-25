@@ -1,5 +1,6 @@
 const { expect, test } = require("@playwright/test");
-const { saved } = require("./helpers");
+const { randomUUID } = require("crypto");
+const { logIn, saved } = require("./helpers");
 const {
   add, clickAt, layers, newDesign, ofType, openDesign, row, selection, setting,
 } = require("./design_helpers");
@@ -30,8 +31,11 @@ const boxes = (page, selector) =>
     });
   }, selector);
 
-test.beforeEach(({ page }) => {
+test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) => expect.soft(error.message).toBe("no errors"));
+  await page.goto("/");
+  // Where people can log in, only the owner of a design can publish it.
+  if (await page.getByRole("button", { name: "Continue with Google" }).isVisible()) await logIn(page, "Ann", `${randomUUID()}@example.com`);
 });
 
 test("a published page looks the way it does in the editor", async ({ page, browser }) => {
@@ -185,7 +189,7 @@ test("works with fingers on a phone", async ({ browser, page }) => {
   const path = await newDesign(page);
   await add(page, { a: { type: "rect", parent: "page", fill: "#ff0000", x: 400, y: 200, w: 400, h: 300, name: "Red" } });
   await saved(page);
-  const phone = await openDesign(browser, path, { viewport: PHONE, hasTouch: true, isMobile: true });
+  const phone = await openDesign(browser, path, { viewport: PHONE, hasTouch: true, isMobile: true, storageState: await page.context().storageState() });
   phone.on("pageerror", (error) => expect.soft(error.message).toBe("no errors"));
   const session = await phone.context().newCDPSession(phone);
   const touch = (type, ...points) => session.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
