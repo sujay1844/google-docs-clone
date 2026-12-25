@@ -2,6 +2,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
   use GoogleDocsCloneWeb.ChannelCase
 
   alias GoogleDocsClone.{Repo, Documents, DocumentServer}
+  alias GoogleDocsClone.Accounts.User
 
   setup do
     doc_id = "doc-" <> Integer.to_string(System.unique_integer([:positive]))
@@ -170,6 +171,18 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
     ref = push(sender, "title", %{"title" => String.duplicate("é", 300)})
     assert_reply ref, :ok
     assert Repo.get!(Documents, doc_id).title == String.duplicate("é", 200)
+  end
+
+  test "a logged-in user joins under their account's name", %{doc_id: doc_id} do
+    {:ok, _, _} =
+      GoogleDocsCloneWeb.DocumentSocket
+      |> socket("user_b", %{user: %User{id: 1, name: "Bob"}})
+      |> subscribe_and_join(GoogleDocsCloneWeb.DocumentChannel, "document:" <> doc_id, %{
+        "client_id" => "client-b",
+        "name" => "Ann"
+      })
+
+    assert_push "presence_state", %{"client-b" => %{metas: [%{name: "Bob"}]}}
   end
 
   test "malformed payload pushes an error", %{sender: sender} do

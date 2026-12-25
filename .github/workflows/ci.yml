@@ -60,7 +60,7 @@ jobs:
         with:
           node-version: 24
       - run: echo "SECRET_KEY_BASE=$(openssl rand -hex 64)" > .env
-      - run: docker compose up --build --detach
+      - run: docker compose -f docker-compose.yml -f e2e/compose.yml up --build --detach
       - run: curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors localhost:4000/ping
       - run: npm ci
         working-directory: e2e

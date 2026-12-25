@@ -6,6 +6,10 @@ services:
     environment:
       PHX_HOST: localhost
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?See Getting Started in the README}
+      # Optional, see Logging in with Google in the README
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
+      INVITE_CODE:
     volumes:
       - data:/data
 

@@ -1,7 +1,9 @@
 import { Socket } from "phoenix";
 import { clientId, name } from "./identity";
 
-let socket = new Socket("/socket", { params: { token: window.userToken } });
+// The server only reads the login session when the CSRF token is sent along.
+const csrfToken = document.querySelector("meta[name=csrf-token]").content;
+const socket = new Socket("/socket", { params: { _csrf_token: csrfToken } });
 socket.connect();
 
 const id = window.props.document_id;

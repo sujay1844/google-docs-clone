@@ -1,6 +1,8 @@
 defmodule GoogleDocsCloneWeb.DocumentSocket do
   use Phoenix.Socket
 
+  alias GoogleDocsCloneWeb.UserAuth
+
   # A Socket handler
   #
   # It's possible to control the websocket connection and
@@ -34,8 +36,8 @@ defmodule GoogleDocsCloneWeb.DocumentSocket do
   # See `Phoenix.Token` documentation for examples in
   # performing token verification on connect.
   @impl true
-  def connect(_params, socket, _connect_info) do
-    {:ok, socket}
+  def connect(_params, socket, %{session: session}) do
+    {:ok, assign(socket, :user, UserAuth.user_from_session(session))}
   end
 
   # Socket IDs are topics that allow you to identify all sockets for a given user:
@@ -49,5 +51,6 @@ defmodule GoogleDocsCloneWeb.DocumentSocket do
   #
   # Returning `nil` makes this socket anonymous.
   @impl true
-  def id(_socket), do: nil
+  def id(%{assigns: %{user: nil}}), do: nil
+  def id(%{assigns: %{user: user}}), do: UserAuth.socket_id(user)
 end

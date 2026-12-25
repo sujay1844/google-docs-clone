@@ -1,5 +1,10 @@
 import Config
 
+config :google_docs_clone, :google,
+  client_id: "test",
+  client_secret: "test",
+  http_adapter: GoogleDocsClone.FakeGoogle
+
 # Configure your database
 #
 # The MIX_TEST_PARTITION environment variable can be used
