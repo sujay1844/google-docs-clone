@@ -6,6 +6,7 @@
   >
     Version history
   </a>
+  {render_slot(@more)}
   <.form for={%{}} action={~p"/document?#{[from: @id]}"}>
     <button class="menu-item">Make a copy</button>
   </.form>

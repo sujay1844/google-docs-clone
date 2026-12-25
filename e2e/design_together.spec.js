@@ -30,7 +30,7 @@ const sorted = (_key, value) =>
 test("everyone sees where others are, what they selected, and drags while they happen", async () => {
   await drag(ann, [150, 150], [150, 450], { hold: true });
   await expect(bob.locator("#overlay .cursor")).toHaveCount(1);
-  await expect(bob.locator("#overlay .outline.other")).toHaveCount(1);
+  await expect(bob.locator("#overlay .around.other")).toHaveCount(1);
   const top = () => bob.evaluate(() => window.design.stage.rectOf(document.querySelector("#world [data-id=a]")).top);
   await expect.poll(top).toBeGreaterThan(300);
   expect((await layers(bob)).a.y).toBe(100); // It isn't saved until she lets go
@@ -49,7 +49,7 @@ test("everyone sees where others are, what they selected, and drags while they h
   }).toBeLessThan(3);
 
   await ann.context().close();
-  await expect(bob.locator("#overlay .cursor, #overlay .outline.other")).toHaveCount(0);
+  await expect(bob.locator("#overlay .cursor, #overlay .around.other")).toHaveCount(0);
 });
 
 test("a drag that someone doesn't finish goes back", async () => {

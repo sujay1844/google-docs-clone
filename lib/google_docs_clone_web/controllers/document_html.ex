@@ -12,6 +12,7 @@ defmodule GoogleDocsCloneWeb.DocumentHTML do
   attr :role, :string, required: true
   attr :title, :string, required: true
   slot :inner_block
+  slot :menu
 
   @doc "The top of the page for a document or a design. The buttons between are different."
   def document_header(assigns)

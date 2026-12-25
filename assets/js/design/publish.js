@@ -38,11 +38,13 @@ const push = (event) => {
 export const startPublishing = (opened) => {
   if (!dialog) return; // Not for this person
   session = opened;
-  document.getElementById("open-publish").addEventListener("click", () => {
-    render();
-    dialog.showModal();
-    push("site");
-  });
+  document.querySelectorAll("[data-open-publish]").forEach((button) =>
+    button.addEventListener("click", () => {
+      render();
+      dialog.showModal();
+      push("site");
+    }),
+  );
   publish.addEventListener("click", () => {
     if (!session.sync.saved) return (error.textContent = "Your last changes aren't saved yet. Try again in a moment.");
     push("site:publish");

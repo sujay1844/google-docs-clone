@@ -71,17 +71,17 @@ html:has(#design) {
 .root-label.part {
   @apply text-purple-700;
 }
-.outline.selected,
-.outline.hovered {
+.around.selected,
+.around.hovered {
   box-shadow: 0 0 0 1.5px var(--color-blue-600);
 }
-.outline.part {
+.around.part {
   box-shadow: 0 0 0 1.5px var(--color-purple-600);
 }
-.outline.bounds {
+.around.bounds {
   box-shadow: 0 0 0 1px var(--color-blue-400);
 }
-.outline.other {
+.around.other {
   box-shadow: 0 0 0 1.5px var(--color);
 }
 .size-label {
@@ -165,7 +165,7 @@ html:has(#design) {
   @apply opacity-60;
 }
 #comment-popover {
-  @apply absolute z-20 w-[min(19rem,calc(100%-1rem))] cursor-auto select-text;
+  @apply absolute z-20 w-[min(21rem,calc(100%-1rem))] cursor-auto select-text;
 }
 #comment-popover .thread {
   @apply static max-h-[60dvh] w-full overflow-y-auto;
@@ -189,7 +189,7 @@ html:has(#design) {
   stroke-linejoin: round;
 }
 .tool {
-  @apply grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 aria-expanded:bg-blue-100 aria-pressed:bg-blue-100 aria-pressed:text-blue-800;
+  @apply grid size-9 max-md:size-8 max-md:p-1.5 shrink-0 cursor-pointer place-items-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 aria-expanded:bg-blue-100 aria-pressed:bg-blue-100 aria-pressed:text-blue-800;
 }
 
 .layer-row {
@@ -257,7 +257,7 @@ html:has(#design) {
   @apply col-span-2;
 }
 .field :is(input:not([type="range"], [type="color"]), select) {
-  @apply h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 focus:border-blue-600 max-md:text-base;
+  @apply h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-1.5 focus:border-blue-600 max-md:text-base;
 }
 .field input[aria-invalid="true"] {
   @apply border-red-600;
@@ -306,7 +306,7 @@ html:has(#design) {
 }
 
 #context-menu {
-  @apply fixed z-40 grid min-w-56 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-xl;
+  @apply fixed z-40 grid min-w-56 outline-none divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-xl;
 }
 #context-menu > * {
   @apply py-1;

@@ -98,7 +98,7 @@ const createRow = (node) => {
   const flip = (key) => store.commit(setValues(node, { [key]: layer[key] ? (key === "hidden" && node.instance ? false : null) : true }));
   return h("li", { role: "treeitem", className: "layer-row", data: { row: id }, tabIndex: -1 },
     h("button", {
-      type: "button", tabIndex: -1, className: `row-toggle ${hasChildren ? "" : "invisible"}`, aria: { label: open.has(id) ? "Close" : "Open" },
+      type: "button", tabIndex: -1, className: `row-toggle ${hasChildren ? "" : "invisible"}`, aria: { label: open.has(id) ? "Collapse" : "Expand" },
       onClick: (event) => {
         event.stopPropagation();
         if (!open.delete(id)) open.add(id);

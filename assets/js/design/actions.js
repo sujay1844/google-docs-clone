@@ -4,11 +4,13 @@ import * as edits from "./edits.js";
 import { move } from "./geometry.js";
 import { placeBetween } from "./order.js";
 import { isFlow, layoutOf } from "./style.js";
+import { isPage } from "./tree.js";
 
 // What people can do with what they selected, from menus, buttons and keys.
 
 const own = () => edits.highest(store.selected).filter((node) => !node.instance);
 const movable = () => own().filter(edits.canMove);
+const inPages = () => movable().filter((node) => !isPage(node));
 const commit = ({ change, ids, id }) => store.commit(change, { select: ids ?? [id] });
 
 // The place on the page of layers that a layout has a place for changes with their order.
@@ -30,10 +32,10 @@ const nudge = (x, y) => {
 };
 
 const makePart = () => {
-  const nodes = movable();
+  const nodes = inPages();
   if (nodes.length === 0) return;
   const [node] = nodes;
-  if (nodes.length === 1 && node.layer.type === "frame" && !node.of && node.parent)
+  if (nodes.length === 1 && node.layer.type === "frame" && !node.of)
     return store.commit({ [node.id]: { set: { part: true } } });
   const name = nodes.length === 1 ? edits.nameOf(node) : "Part";
   commit(edits.group(store.tree, nodes, rectOf, { part: true, name }));
@@ -136,9 +138,9 @@ export const actions = {
     if (next) store.select([next.id]);
     actions.reveal();
   },
-  group: () => movable().length > 0 && commit(edits.group(store.tree, movable(), rectOf)),
+  group: () => inPages().length > 0 && commit(edits.group(store.tree, inPages(), rectOf)),
   ungroup: () => {
-    const frames = movable().filter((node) => node.layer.type === "frame" && !node.of && node.children.length > 0);
+    const frames = inPages().filter((node) => node.layer.type === "frame" && !node.of && node.children.length > 0);
     if (frames.length > 0) commit(edits.ungroup(store.tree, frames, rectOf));
   },
   forward: () => store.commit(edits.restack(store.tree, own(), "forward")),

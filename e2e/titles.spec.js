@@ -123,7 +123,7 @@ test("a title changed while disconnected is saved on reconnect", async ({ browse
 test("the home page lists only this browser's documents, latest first", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await page.goto("/");
-  await expect(page.getByText("Documents you open in this browser")).toBeVisible();
+  await expect(page.getByText("Documents and designs you open in this browser")).toBeVisible();
 
   for (const name of ["One", "Two"]) {
     await page.getByRole("button", { name: "New document" }).click();

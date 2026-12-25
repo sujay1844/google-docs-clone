@@ -11,7 +11,7 @@ let changed = null; // { ids, color, name }
 // Shows what changed, and who did that.
 drawExtra(() => {
   const boxes = (changed?.ids ?? []).map((id) => [id, rectOf(id)]).filter(([, box]) => box);
-  const outlines = boxes.map(([id, box]) => ({ key: `by-${id}`, className: "outline other", ...stage.rectToStage(box), color: changed.color }));
+  const outlines = boxes.map(([id, box]) => ({ key: `by-${id}`, className: "around other", ...stage.rectToStage(box), color: changed.color }));
   if (boxes.length === 0) return [];
   const { left, top } = stage.rectToStage(boxes[0][1]);
   return [...outlines, { key: "by", className: "by", left, top, text: changed.name, color: changed.color }];

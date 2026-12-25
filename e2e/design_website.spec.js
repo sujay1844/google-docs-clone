@@ -227,4 +227,10 @@ test("works with fingers on a phone", async ({ browser, page }) => {
   await expect(row(phone, "Red")).toBeVisible();
   await expect(phone.locator("#settings")).toBeHidden();
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
+  const tools = await phone.locator("#tools").boundingBox();
+  expect(tools.x).toBeGreaterThanOrEqual(0);
+  expect(tools.x + tools.width).toBeLessThanOrEqual(PHONE.width);
+  await phone.getByLabel("Design menu").tap();
+  await phone.getByRole("button", { name: "Publish as a website" }).tap();
+  await expect(phone.getByRole("dialog", { name: "Publish as a website" })).toBeVisible();
 });

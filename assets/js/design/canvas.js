@@ -101,10 +101,10 @@ const drawSelection = () => {
   const items = selected
     .map((node) => [node, rectOf(node.id)])
     .filter(([, box]) => box)
-    .map(([node, box]) => outline(`selected-${node.id}`, `outline selected ${node.instance || node.of || node.layer.part ? "part" : ""}`, box));
+    .map(([node, box]) => outline(`selected-${node.id}`, `around selected ${node.instance || node.of || node.layer.part ? "part" : ""}`, box));
   const box = rectOfAll(selected);
   if (!box) return items;
-  if (selected.length > 1) items.push(outline("bounds", "outline bounds", box));
+  if (selected.length > 1) items.push(outline("bounds", "around bounds", box));
   if (ui.canEdit && !ui.editing) {
     const { left, top, width, height } = stage.rectToStage(box);
     const size = `${Math.round(box.right - box.left)} × ${Math.round(box.bottom - box.top)}`;
@@ -126,7 +126,7 @@ const draw = () => {
   element.classList.toggle("has-selection", selection.length > 0);
   overlay.draw([
     ...labels(),
-    ...(hoveredBox ? [outline("hovered", "outline hovered", hoveredBox)] : []),
+    ...(hoveredBox ? [outline("hovered", "around hovered", hoveredBox)] : []),
     ...drawSelection(),
     ...guides.map(drawGuide),
     ...(slot ? [outline("slot", "slot", slot)] : []),

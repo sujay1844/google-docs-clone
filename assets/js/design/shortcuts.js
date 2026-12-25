@@ -6,6 +6,8 @@ import { startTyping } from "./text_editing.js";
 const TOOLS = { v: "select", h: "hand", f: "frame", t: "text", r: "rect", o: "ellipse", c: "comment" };
 const STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+const CONTROL_KEYS = ["Enter", "Tab", ...Object.keys(STEPS)]; // What buttons and sliders use themselves
+
 // Shortcuts with Ctrl or Cmd. "S-" is with Shift, "A-" with Alt.
 const COMMANDS = {
   z: actions.undo, "S-z": actions.redo, y: actions.redo,
@@ -67,8 +69,7 @@ addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || isTypingIn(event.target)) return;
   if (document.querySelector("dialog[open]")) return;
   const isCommand = event.metaKey || event.ctrlKey;
-  if (!isCommand && isControl(event.target) && !["Escape", "Delete", "Backspace"].includes(event.key)) return;
-  if (["Enter", "Tab"].includes(event.key) && event.target !== document.body) return;
+  if (!isCommand && isControl(event.target) && (event.target.matches("select") || CONTROL_KEYS.includes(event.key))) return;
   if (event.key === "Escape" && document.querySelector("details[open]")) return;
   if (isBusy() && event.key !== "Escape") return;
   if (press(event)) event.preventDefault();

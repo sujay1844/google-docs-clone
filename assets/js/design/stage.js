@@ -3,6 +3,7 @@ import { height, width } from "./geometry.js";
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 16;
 const MARGIN = 48;
+const TOOLBAR = 32; // More room below
 const LINE_PX = 16;
 
 // The part of the page that shows the canvas: where it's scrolled to and how large
@@ -81,10 +82,10 @@ export class Stage {
   // Shows all of a rectangle. Zooms in no further than `max`.
   fit(rect, max = 1) {
     const { width: w, height: h } = this.box;
-    const zoom = Math.min((w - 2 * MARGIN) / Math.max(width(rect), 1), (h - 2 * MARGIN) / Math.max(height(rect), 1), max);
+    const zoom = Math.min((w - 2 * MARGIN) / Math.max(width(rect), 1), (h - 2 * MARGIN - TOOLBAR) / Math.max(height(rect), 1), max);
     this.zoom = Math.max(zoom, MIN_ZOOM);
     this.x = w / 2 - ((rect.left + rect.right) / 2) * this.zoom;
-    this.y = h / 2 - ((rect.top + rect.bottom) / 2) * this.zoom;
+    this.y = (h - TOOLBAR) / 2 - ((rect.top + rect.bottom) / 2) * this.zoom;
     this.changed();
   }
 

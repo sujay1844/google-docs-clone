@@ -28,7 +28,7 @@ const drawOther = ([id, { at, selection, movedAt }]) => {
   if (!person) return [];
   const { name, color } = person;
   const boxes = selection.map((node) => [node, rectOf(node)]).filter(([, box]) => box);
-  const outlines = boxes.map(([node, box]) => ({ key: `other-${id}-${node}`, className: "outline other", ...stage.rectToStage(box), color }));
+  const outlines = boxes.map(([node, box]) => ({ key: `other-${id}-${node}`, className: "around other", ...stage.rectToStage(box), color }));
   if (!at) return outlines;
   const { x, y } = stage.toStage({ x: at[0], y: at[1] });
   const isRecent = Date.now() - movedAt < NAME_MS;

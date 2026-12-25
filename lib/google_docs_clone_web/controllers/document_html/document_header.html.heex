@@ -39,7 +39,7 @@
     <span class="size-5"><.icon path="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></span>
   </a>
   {render_slot(@inner_block)}
-  <.document_menu id={@id} kind={@kind} role={@role} />
+  <.document_menu id={@id} kind={@kind} role={@role} more={@menu} />
   <button
     id="share"
     type="button"

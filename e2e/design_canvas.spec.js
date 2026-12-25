@@ -328,3 +328,29 @@ test("a page is moved by its name", async ({ page }) => {
   await drag(page, [200, 200], [500, 500]);
   expect(await layers(page)).toEqual(before);
 });
+
+test("what's in a selected page is dragged right away", async ({ page }) => {
+  await add(page, { a: RECT });
+  await clickAt(page, 900, 700);
+  expect(await selection(page)).toEqual(["page"]);
+  await page.keyboard.down("ControlOrMeta");
+  await drag(page, [150, 150], [450, 350]);
+  await page.keyboard.up("ControlOrMeta");
+  expect((await layers(page)).a).toMatchObject({ x: 400, y: 300 });
+});
+
+test("a page can't be grouped or made reusable by accident", async ({ page }) => {
+  await clickAt(page, 900, 700);
+  const before = await layers(page);
+  await page.keyboard.press("ControlOrMeta+g");
+  await page.keyboard.press("ControlOrMeta+Alt+k");
+  expect(await layers(page)).toEqual(before);
+});
+
+test("shortcuts work right after using a button", async ({ page }) => {
+  await page.getByRole("button", { name: "Insert" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Insert" })).toBeHidden();
+  await page.keyboard.press("r");
+  await expect(page.locator("#stage")).toHaveAttribute("data-tool", "rect");
+});

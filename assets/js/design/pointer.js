@@ -41,6 +41,10 @@ const pickFrom = (node, isDeep) => {
 
 const isPageFrame = (node) => !node.parent && node.layer.type === "frame";
 
+// A page being selected doesn't mean that what's in it is.
+const isInSelection = (picked) =>
+  picked && store.selected.some((node) => node === picked || (isInside(picked, node) && !isPageFrame(node)));
+
 const isPartOf = (node, ids) => [node, ...ancestors(node)].some(({ id }) => ids.includes(id));
 
 // The frame that something would go in at this place. `moving` has the ids of layers that
@@ -387,7 +391,7 @@ const pressOn = (event, at, { isTouch, keep }) => {
     return { ...marquee, end: (_event, _at, wasDragged) => (wasDragged ? marquee.end() : !keep && store.select(picked ? [picked.id] : [])) };
   }
 
-  const isSelected = store.selected.some((node) => node === picked || isInside(hit, node));
+  const isSelected = isInSelection(picked) || isInSelection(hit);
   if (isTouch && !isSelected) return { ...pan(event), end: (_event, _at, wasDragged) => !wasDragged && store.select([picked.id]) };
   // What was selected already can still be dragged as a whole. Only a click changes it.
   const click = () => {
@@ -531,8 +535,7 @@ stage.element.addEventListener("pointerleave", () => setUi({ hovered: null }));
 
 const openMenu = (event) => {
   const picked = pickFrom(hitAt(event), event.metaKey || event.ctrlKey) ?? store.node(event.target.dataset.label);
-  const isSelected = picked && store.selected.some((node) => node === picked || isInside(picked, node));
-  if (!isSelected) store.select(picked ? [picked.id] : []);
+  if (!isInSelection(picked)) store.select(picked ? [picked.id] : []);
   menuListener(event);
 };
 stage.element.addEventListener("contextmenu", (event) => {

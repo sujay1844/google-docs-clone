@@ -1,13 +1,16 @@
-<div id="design" class="fixed inset-0 grid grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+<div id="design" class="fixed inset-0 grid grid-rows-[auto_minmax(0,1fr)] overflow-clip">
   <div class="z-20 border-b border-slate-200 bg-slate-50 pb-2">
     <.document_header id={@id} kind="design" role={@role} title={@title}>
       <button id="open-preview" type="button" class="header-button" title="Preview">
         <span class="block size-5 md:hidden"><.icon path="M7 4v16l13-8z" /></span>
         <span class="max-md:sr-only">Preview</span>
       </button>
-      <button :if={@can_publish?} id="open-publish" type="button" class="header-button max-md:hidden">
+      <button :if={@can_publish?} type="button" data-open-publish class="header-button max-md:hidden">
         Publish
       </button>
+      <:menu :if={@can_publish?}>
+        <button type="button" data-open-publish class="menu-item md:hidden">Publish as a website</button>
+      </:menu>
     </.document_header>
   </div>
 
@@ -39,7 +42,7 @@
       id="tools"
       role="toolbar"
       aria-label="Tools"
-      class="absolute inset-x-0 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100vw-1rem)] items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+      class="absolute inset-x-0 bottom-3 z-10 mx-auto flex w-fit max-w-[calc(100vw-1rem)] items-center rounded-xl md:gap-0.5 border border-slate-200 bg-white p-1 shadow-lg"
     >
       <button
         :for={{tool, label, key, path} <- tools()}
@@ -62,11 +65,12 @@
         type="button"
         hidden
         aria-expanded="false"
-        class="flex h-9 cursor-pointer items-center gap-1 rounded-lg bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700"
+        class="flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-blue-600 px-2 text-sm md:h-9 md:px-3 font-medium text-white hover:bg-blue-700"
       >
-        <span class="size-4"><.icon path="M12 5v14M5 12h14" /></span> Insert
+        <span class="size-4"><.icon path="M12 5v14M5 12h14" /></span>
+        <span class="max-md:sr-only">Insert</span>
       </button>
-      <span class="mx-1 h-6 border-s border-slate-200 md:hidden"></span>
+      <span class="mx-0.5 h-6 border-s border-slate-200 md:hidden"></span>
       <button
         :for={{panel, label, path} <- [
           {"layers", "Layers", "m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"},
@@ -105,7 +109,7 @@
   </div>
 </div>
 
-<div id="context-menu" role="menu" aria-label="Layer" hidden></div>
+<div id="context-menu" role="menu" aria-label="Layer" tabindex="-1" hidden></div>
 <datalist id="used-colors"></datalist>
 <.message flash={@flash} />
 <.thread_templates gone="The layer was deleted:" />

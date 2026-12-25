@@ -4,6 +4,8 @@ import { store, ui } from "./canvas.js";
 import { h } from "./dom.js";
 import { startRenaming } from "./layers.js";
 import { onMenu } from "./pointer.js";
+import { isFlow, layoutOf } from "./style.js";
+import { isPage } from "./tree.js";
 
 const menu = document.getElementById("context-menu");
 const isMac = /Mac|iP(hone|ad)/.test(navigator.platform);
@@ -17,7 +19,9 @@ const items = () => {
   const { selected } = store;
   const [node] = selected;
   const isOne = selected.length === 1;
-  const canGroup = every((node) => isOwn(node) && !node.layer.locked);
+  const canGroup = every((node) => isOwn(node) && !isPage(node) && !node.layer.locked);
+  // In a layout, the order is where things are and not what's in front.
+  const canStack = canGroup && every(({ parent }) => !parent || !isFlow(layoutOf(parent.layer)));
   return [
     [
       every(isOwn) && ["Copy", () => copyFromMenu("copy"), "Ctrl+C"],
@@ -32,10 +36,10 @@ const items = () => {
       every((node) => node.of && isOwn(node)) && ["Make separate from its part", actions.detach, "Ctrl+Alt+B"],
     ],
     [
-      canGroup && ["Bring to front", actions.toFront],
-      canGroup && ["Bring forward", actions.forward, "Ctrl+]"],
-      canGroup && ["Send backward", actions.backward, "Ctrl+["],
-      canGroup && ["Send to back", actions.toBack],
+      canStack && ["Bring to front", actions.toFront],
+      canStack && ["Bring forward", actions.forward, "Ctrl+]"],
+      canStack && ["Send backward", actions.backward, "Ctrl+["],
+      canStack && ["Send to back", actions.toBack],
     ],
     [
       isOne && isOwn(node) && ["Rename", () => startRenaming(node.id)],
@@ -75,7 +79,7 @@ const open = ({ clientX, clientY }) => {
   const { width, height } = menu.getBoundingClientRect();
   menu.style.left = `${Math.max(Math.min(clientX, innerWidth - width - 8), 8)}px`;
   menu.style.top = `${Math.max(Math.min(clientY, innerHeight - height - 8), 8)}px`;
-  menu.querySelector("button")?.focus({ preventScroll: true });
+  menu.focus({ preventScroll: true });
 };
 onMenu(open);
 export const openMenu = open;
@@ -85,7 +89,7 @@ menu.addEventListener("keydown", (event) => {
   const buttons = [...menu.querySelectorAll("button")];
   const index = buttons.indexOf(document.activeElement);
   if (event.key === "ArrowDown") buttons[(index + 1) % buttons.length].focus();
-  else if (event.key === "ArrowUp") buttons.at(index - 1).focus();
+  else if (event.key === "ArrowUp") buttons.at(Math.max(index, 0) - 1).focus();
   else if (event.key === "Escape" || event.key === "Tab") close();
   else return;
   event.preventDefault();

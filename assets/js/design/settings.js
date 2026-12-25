@@ -25,7 +25,7 @@ const isPlainFrame = (node) => node.layer.type === "frame" && !node.of && !node.
 const placeOf = (node) => (node.parent ? layoutOf(node.parent.layer) : null);
 const measured = (axis) => (node) => {
   const box = rectOf(node.id);
-  return box ? (axis === "x" ? width(box) : height(box)) : undefined;
+  return box ? Math.round(axis === "x" ? width(box) : height(box)) : undefined;
 };
 const isSizedBy = (axis, kind) => (node) => sizing(node.layer, axis, placeOf(node)) === kind;
 
@@ -58,8 +58,8 @@ const sizeKind = (axis) =>
     read: (node) => sizing(node.layer, axis, placeOf(node)),
     options: (nodes) => [
       ["fixed", "Fixed"],
-      ...(nodes.every((node) => node.layer.type === "text" || isFlow(layoutOf(node.layer))) ? [["hug", "Fit to content"]] : []),
-      ...(nodes.every(isInFlow) ? [["fill", "Fill the space"]] : []),
+      ...(nodes.every((node) => node.layer.type === "text" || isFlow(layoutOf(node.layer))) ? [["hug", "Fit content"]] : []),
+      ...(nodes.every(isInFlow) ? [["fill", "Fill space"]] : []),
     ],
     values: (kind, node) => ({
       [axis === "x" ? "sw" : "sh"]: kind === "fixed" ? null : kind,
@@ -102,7 +102,7 @@ const SECTIONS = [
     { fits: isPlaced, field: offset("y") },
     { fits: () => true, field: size("x") },
     { fits: (node) => node.layer.type !== "text", field: size("y") },
-    { fits: (node) => isInFlow(node) || node.layer.type === "text" || isFlow(layoutOf(node.layer)), field: sizeKind("x") },
+    { fits: (node) => isInFlow(node) || node.layer.type === "text" || (node.parent && isFlow(layoutOf(node.layer))), field: sizeKind("x") },
     { fits: (node) => node.layer.type !== "text" && (isInFlow(node) || isFlow(layoutOf(node.layer))), field: sizeKind("y") },
     { fits: (node) => node.parent && isPlaced(node), field: pinned("x") },
     { fits: (node) => node.parent && isPlaced(node), field: pinned("y") },
@@ -111,8 +111,8 @@ const SECTIONS = [
     { field: choice({ label: "Layout", read: ({ layer }) => layoutOf(layer), options: LAYOUTS, onPick: (nodes, layout) => nodes.forEach((node) => actions.setLayout(store.node(node.id), layout)) }) },
     { fits: ({ layer }) => layoutOf(layer) === "grid", field: number({ label: "Columns", min: 1, max: 24, read: ({ layer }) => layer.columns ?? 2, values: (value) => ({ columns: Math.round(value) }) }) },
     { fits: ({ layer }) => isFlow(layoutOf(layer)), field: number({ label: "Space between", min: 0, max: 2000, ...plain("gap", 0) }) },
-    { fits: ({ layer }) => isFlow(layoutOf(layer)), field: number({ label: "Space at the sides", min: 0, max: 2000, ...plain("padX", 0) }) },
-    { fits: ({ layer }) => isFlow(layoutOf(layer)), field: number({ label: "Space above and below", min: 0, max: 2000, ...plain("padY", 0) }) },
+    { fits: ({ layer }) => isFlow(layoutOf(layer)), field: number({ label: "At the sides", min: 0, max: 2000, ...plain("padX", 0) }) },
+    { fits: ({ layer }) => isFlow(layoutOf(layer)), field: number({ label: "Above and below", min: 0, max: 2000, ...plain("padY", 0) }) },
     { fits: ({ layer }) => layoutOf(layer) === "row", field: select({ label: "Across", ...plain("justify", "start"), options: [["start", "Left"], ["center", "Center"], ["end", "Right"], ["between", "Spread out"]] }) },
     { fits: ({ layer }) => layoutOf(layer) === "row" || layoutOf(layer) === "grid", field: select({ label: "Up and down", ...plain("align", "start"), options: [["start", "Top"], ["center", "Middle"], ["end", "Bottom"]] }) },
     { fits: ({ layer }) => layoutOf(layer) === "column", field: select({ label: "Across", ...plain("align", "start"), options: [["start", "Left"], ["center", "Center"], ["end", "Right"]] }) },
