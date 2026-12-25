@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.AddRichTextToDocuments do
+defmodule Pagejam.Repo.Migrations.AddRichTextToDocuments do
   use Ecto.Migration
 
   def change do

@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.DataCase do
+defmodule Pagejam.DataCase do
   @moduledoc """
   This module defines the setup for tests requiring
   access to the application's data layer.
@@ -10,7 +10,7 @@ defmodule GoogleDocsClone.DataCase do
   we enable the SQL sandbox, so changes done to the database
   are reverted at the end of every test. If you are using
   PostgreSQL, you can even run database tests asynchronously
-  by setting `use GoogleDocsClone.DataCase, async: true`, although
+  by setting `use Pagejam.DataCase, async: true`, although
   this option is not recommended for other databases.
   """
 
@@ -18,12 +18,12 @@ defmodule GoogleDocsClone.DataCase do
 
   using do
     quote do
-      alias GoogleDocsClone.Repo
+      alias Pagejam.Repo
 
       import Ecto
       import Ecto.Changeset
       import Ecto.Query
-      import GoogleDocsClone.DataCase
+      import Pagejam.DataCase
     end
   end
 
@@ -31,7 +31,7 @@ defmodule GoogleDocsClone.DataCase do
   def document_fixture(id, fields \\ []) do
     empty = ~s({"ops": [{"insert": "\\n"}]})
 
-    %GoogleDocsClone.Documents{
+    %Pagejam.Documents{
       id: id,
       title: "Test",
       delta: empty,
@@ -39,11 +39,11 @@ defmodule GoogleDocsClone.DataCase do
       link_role: "editor"
     }
     |> struct!(fields)
-    |> GoogleDocsClone.Repo.insert!()
+    |> Pagejam.Repo.insert!()
   end
 
   setup tags do
-    GoogleDocsClone.DataCase.setup_sandbox(tags)
+    Pagejam.DataCase.setup_sandbox(tags)
     :ok
   end
 
@@ -51,7 +51,7 @@ defmodule GoogleDocsClone.DataCase do
   Sets up the sandbox based on the test tags.
   """
   def setup_sandbox(tags) do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(GoogleDocsClone.Repo, shared: not tags[:async])
+    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Pagejam.Repo, shared: not tags[:async])
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
   end
 

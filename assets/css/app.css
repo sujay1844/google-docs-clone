@@ -1,12 +1,12 @@
 @layer theme, base, quill, components, utilities;
 @import "tailwindcss" source(none);
 @import "../node_modules/quill/dist/quill.snow.css" layer(quill);
-@import "../../lib/google_docs_clone/export/document.css" layer(components);
-@import "../../lib/google_docs_clone/design/design.css";
+@import "../../lib/pagejam/export/document.css" layer(components);
+@import "../../lib/pagejam/design/design.css";
 @import "./design.css" layer(components);
 
 @source "../js";
-@source "../../lib/google_docs_clone_web";
+@source "../../lib/pagejam_web";
 
 @layer components {
   .avatar {

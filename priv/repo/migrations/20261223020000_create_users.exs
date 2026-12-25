@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.CreateUsers do
+defmodule Pagejam.Repo.Migrations.CreateUsers do
   use Ecto.Migration
 
   def change do

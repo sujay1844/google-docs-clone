@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.AddTitleToDocuments do
+defmodule Pagejam.Repo.Migrations.AddTitleToDocuments do
   use Ecto.Migration
 
   def change do

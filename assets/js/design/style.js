@@ -1,4 +1,4 @@
-import theme from "../../../lib/google_docs_clone/design/theme.json" with { type: "json" };
+import theme from "../../../lib/pagejam/design/theme.json" with { type: "json" };
 
 // How a layer looks on a web page: here while people edit it, and the same on published
 // pages, which style.ex writes. What changes on small screens is in design.css.

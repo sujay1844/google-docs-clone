@@ -1,5 +1,5 @@
 {
-  description = "Google docs clone backend";
+  description = "Pagejam";
 
   inputs = { nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable"; };
 

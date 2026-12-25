@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.AddTrashAndPreviews do
+defmodule Pagejam.Repo.Migrations.AddTrashAndPreviews do
   use Ecto.Migration
 
   def change do

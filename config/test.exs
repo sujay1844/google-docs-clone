@@ -1,23 +1,23 @@
 import Config
 
-config :google_docs_clone, :google,
+config :pagejam, :google,
   client_id: "test",
   client_secret: "test",
-  http_adapter: GoogleDocsClone.FakeGoogle
+  http_adapter: Pagejam.FakeGoogle
 
 # Configure your database
 #
 # The MIX_TEST_PARTITION environment variable can be used
 # to provide built-in test partitioning in CI environment.
 # Run `mix help test` for more information.
-config :google_docs_clone, GoogleDocsClone.Repo,
-  database: Path.expand("../google_docs_clone_test.db", __DIR__),
+config :pagejam, Pagejam.Repo,
+  database: Path.expand("../pagejam_test.db", __DIR__),
   pool_size: 5,
   pool: Ecto.Adapters.SQL.Sandbox
 
 # We don't run a server during test. If one is required,
 # you can enable the server option below.
-config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
+config :pagejam, PagejamWeb.Endpoint,
   http: [ip: {127, 0, 0, 1}, port: 4002],
   secret_key_base: "KMqQef9fW+3wX5CjZzhgQARp7Gr93CMI7x0lo0aX0adtztXAOWQFx2Snxw5W1bzr",
   server: false

@@ -1,4 +1,4 @@
-defmodule GoogleDocsCloneWeb.ConnCase do
+defmodule PagejamWeb.ConnCase do
   @moduledoc """
   This module defines the test case to be used by
   tests that require setting up a connection.
@@ -11,7 +11,7 @@ defmodule GoogleDocsCloneWeb.ConnCase do
   we enable the SQL sandbox, so changes done to the database
   are reverted at the end of every test. If you are using
   PostgreSQL, you can even run database tests asynchronously
-  by setting `use GoogleDocsCloneWeb.ConnCase, async: true`, although
+  by setting `use PagejamWeb.ConnCase, async: true`, although
   this option is not recommended for other databases.
   """
 
@@ -20,20 +20,20 @@ defmodule GoogleDocsCloneWeb.ConnCase do
   using do
     quote do
       # The default endpoint for testing
-      @endpoint GoogleDocsCloneWeb.Endpoint
+      @endpoint PagejamWeb.Endpoint
 
-      use GoogleDocsCloneWeb, :verified_routes
+      use PagejamWeb, :verified_routes
 
       # Import conveniences for testing with connections
       import Plug.Conn
       import Phoenix.ConnTest
-      import GoogleDocsClone.DataCase, only: [document_fixture: 1, document_fixture: 2]
-      import GoogleDocsCloneWeb.ConnCase
+      import Pagejam.DataCase, only: [document_fixture: 1, document_fixture: 2]
+      import PagejamWeb.ConnCase
     end
   end
 
   setup tags do
-    GoogleDocsClone.DataCase.setup_sandbox(tags)
+    Pagejam.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
 end

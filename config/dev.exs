@@ -1,8 +1,8 @@
 import Config
 
 # Configure your database
-config :google_docs_clone, GoogleDocsClone.Repo,
-  database: Path.expand("../google_docs_clone_dev.db", __DIR__),
+config :pagejam, Pagejam.Repo,
+  database: Path.expand("../pagejam_dev.db", __DIR__),
   pool_size: 5,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true
@@ -13,7 +13,7 @@ config :google_docs_clone, GoogleDocsClone.Repo,
 # The watchers configuration can be used to run external
 # watchers to your application. For example, we can use it
 # to bundle .js and .css sources.
-config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
+config :pagejam, PagejamWeb.Endpoint,
   # Binding to loopback ipv4 address prevents access from other machines.
   # Change to `ip: {0, 0, 0, 0}` to allow access from other machines.
   http: [ip: {127, 0, 0, 1}, port: 4000],
@@ -22,8 +22,8 @@ config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "HEz/MmYpq6KAhhZ76gmbxl85Y3J5dyIgflhr9T17X3dRl8Frm8TVuLUxv2oOyt7R",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:google_docs_clone, ~w(--sourcemap=inline --watch)]},
-    tailwind: {Tailwind, :install_and_run, [:google_docs_clone, ~w(--watch)]}
+    esbuild: {Esbuild, :install_and_run, [:pagejam, ~w(--sourcemap=inline --watch)]},
+    tailwind: {Tailwind, :install_and_run, [:pagejam, ~w(--watch)]}
   ]
 
 # ## SSL Support
@@ -50,16 +50,16 @@ config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
 # different ports.
 
 # Watch static and templates for browser reloading.
-config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
+config :pagejam, PagejamWeb.Endpoint,
   live_reload: [
     patterns: [
       ~r"priv/static/(?!uploads/).*(js|css|png|jpeg|jpg|gif|svg)$",
-      ~r"lib/google_docs_clone_web/(controllers|live|components)/.*(ex|heex)$"
+      ~r"lib/pagejam_web/(controllers|live|components)/.*(ex|heex)$"
     ]
   ]
 
 # Enable dev routes for dashboard
-config :google_docs_clone, dev_routes: true
+config :pagejam, dev_routes: true
 
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
