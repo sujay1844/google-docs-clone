@@ -75,9 +75,15 @@ test("random edits by several people end up the same for everyone", async ({ bro
   const seed = Number(process.env.SEED) || Date.now() % 1e6;
 
   for (let round = 0; round < ROUNDS; round++) {
-    const editing = people.map((page, i) => page.evaluate(editRandomly, [seed + round * 10 + i, 40]));
+    // Sometimes a page is reloaded while someone types. Then it goes on where it was.
+    const reloaded = round % 3 === 2 && people[(round + 1) % people.length];
+    const editing = people.map((page, i) => {
+      const edits = page.evaluate(editRandomly, [seed + round * 10 + i, 40]);
+      return page === reloaded ? edits.catch(() => {}) : edits;
+    });
     await people[0].waitForTimeout(100);
     if (round % 2) await sockets.get(people[round % people.length]).close({ code: 1001 });
+    if (reloaded) await reloaded.reload();
     await Promise.all(editing);
     for (const page of people) await saved(page);
     await people[0].waitForTimeout(150);

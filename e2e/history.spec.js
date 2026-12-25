@@ -20,6 +20,7 @@ const moveTo = (page, position) =>
   }, position);
 // The latest version with this heading.
 const rewindTo = async (page, heading) => {
+  await expect(slider(page)).toHaveAttribute("max", /[1-9]/);
   let position = Number(await slider(page).getAttribute("max"));
   while ((await editor(page).locator("h1").allTextContents()).join() !== heading)
     await moveTo(page, --position);

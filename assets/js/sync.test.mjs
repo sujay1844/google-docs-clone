@@ -25,18 +25,42 @@ class Server {
   }
 }
 
+let typed = 0;
+const uniqueCharacter = () => String.fromCodePoint(0x4e00 + (typed++ % 20000));
+
 class Person {
   constructor(server, name) {
     this.server = server;
-    this.document = server.document;
-    this.seen = 0; // Operations delivered to us
+    this.name = name;
+    this.kept = { revision: 0, document: server.document };
+    this.open();
+  }
+
+  // Continues with what the browser kept, which can be older than what we last had.
+  open() {
+    const { revision, unsent, document } = this.kept;
+    this.document = document;
     this.outbox = [];
+    this.online = false;
     this.sync = new Sync({
-      revision: 0,
-      author: name,
-      send: (operation) => this.outbox.push(structuredClone(operation)),
+      revision,
+      unsent,
+      author: this.name,
+      send: (operation) => this.online && this.outbox.push(structuredClone(operation)),
       apply: (delta) => (this.document = this.document.compose(delta)),
+      onSaved: () => this.sync.saved || this.keep(),
     });
+  }
+
+  keep() {
+    const { revision, unsent } = this.sync;
+    this.kept = structuredClone({ revision, unsent });
+    this.kept.document = this.document;
+  }
+
+  disconnect() {
+    this.online = false;
+    this.outbox = [];
   }
 
   edit(random) {
@@ -46,14 +70,17 @@ class Person {
     const delta = new Delta().retain(at);
     if (size > 0 && random(2)) delta.delete(size);
     else if (size > 0) delta.retain(size, { [["bold", "header", "list", "blockquote"][random(4)]]: random(3) ? true : null });
-    else delta.insert(["a", "bc", "\n", "xyz"][random(4)], [undefined, { bold: true }, { list: true }][random(3)]);
+    else delta.insert(uniqueCharacter() + ["", "bc", "\n", "😀"][random(4)], [undefined, { bold: true }, { list: true }][random(3)]);
     const before = this.document;
     this.document = before.compose(delta);
+    const splitsEmoji = this.document.ops.some(({ insert }) => !insert.isWellFormed());
     // Quill finds some edits by comparing, which can seem to replace the last line break.
-    this.sync.edit(random(2) ? delta : before.diff(this.document), before);
+    const correction = this.sync.edit(splitsEmoji || random(2) ? delta : before.diff(this.document), before);
+    this.document = this.document.compose(correction);
   }
 
   deliver() {
+    if (!this.online) return;
     const operation = this.server.operations[this.seen];
     if (operation) this.sync.receive(structuredClone(this.server.operations[this.seen++]));
   }
@@ -64,9 +91,11 @@ class Person {
   }
 
   reconnect() {
-    this.outbox = [];
+    this.disconnect();
+    this.online = true;
     this.seen = this.sync.revision;
     this.server.operations.slice(this.seen).forEach(() => this.deliver());
+    this.keep();
     this.sync.resend();
   }
 }
@@ -80,11 +109,14 @@ test("everyone ends up with the server's document", () => {
     for (let step = 0; step < 150; step++) {
       const person = people[random(people.length)];
       const action = random(20);
-      if (action === 0) person.reconnect();
+      if (action === 0) random(2) ? person.disconnect() : person.open();
+      else if (action === 1) person.reconnect();
+      else if (action === 2) person.keep();
       else if (action < 7) person.edit(random);
       else if (action < 13) person.deliver();
       else person.upload();
     }
+    people.forEach((person) => person.reconnect());
     while (people.some((p) => !p.sync.saved || p.seen < server.operations.length)) {
       people.forEach((person) => {
         person.upload();
@@ -93,7 +125,22 @@ test("everyone ends up with the server's document", () => {
     }
 
     for (const { document } of people) assert.deepEqual(document.ops, server.document.ops, `seed ${seed}`);
+    const text = server.document.ops.map(({ insert }) => insert).join("");
+    const characters = text.match(/[\u4e00-\u9fff]/g) ?? [];
+    assert.equal(new Set(characters).size, characters.length, `seed ${seed}: an edit was made twice`);
   }
+});
+
+test("what's typed offline is sent in one piece", () => {
+  const server = new Server();
+  const person = new Person(server, "ann");
+  for (const [i, letter] of ["a", "b", "c"].entries()) {
+    const change = new Delta().retain(i).insert(letter);
+    person.sync.edit(change, person.document);
+    person.document = person.document.compose(change);
+  }
+  person.reconnect();
+  assert.deepEqual(person.outbox.map(({ delta }) => delta.ops), [[{ insert: "abc" }]]);
 });
 
 test("operations that arrive early wait for the ones before them", () => {
@@ -138,4 +185,8 @@ test("edits never split an emoji", () => {
 
   const cut = tidy(new Delta().retain(2).delete(1), before);
   assert.deepEqual(before.compose(cut).ops, new Delta().insert("a\ufffd\n").ops);
+
+  const half = new Delta().retain(2).delete(1);
+  const correction = new Sync({ send() {} }).edit(half, before);
+  assert.deepEqual(before.compose(half).compose(correction).ops, before.compose(cut).ops);
 });

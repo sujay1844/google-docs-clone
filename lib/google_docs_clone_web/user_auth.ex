@@ -26,7 +26,11 @@ defmodule GoogleDocsCloneWeb.UserAuth do
       Endpoint.broadcast(socket_id(user), "disconnect", %{})
     end
 
-    conn |> renew_session() |> redirect(to: ~p"/")
+    conn
+    |> renew_session()
+    # Documents are kept in the browser for working offline.
+    |> put_resp_header("clear-site-data", ~s("storage"))
+    |> redirect(to: ~p"/")
   end
 
   def fetch_current_user(conn, _opts) do
