@@ -19,7 +19,7 @@
     "children": [
      {
       "type": "text",
-      "text": "Northwind",
+      "text": "Kaapi Commit",
       "size": 20,
       "sh": "hug",
       "font": "grotesk",
@@ -75,7 +75,7 @@
         "children": [
          {
           "type": "text",
-          "text": "Get started",
+          "text": "Order coffee",
           "size": 16,
           "sh": "hug",
           "weight": 600,
@@ -126,7 +126,7 @@
       "children": [
        {
         "type": "text",
-        "text": "Say what you do in one clear line",
+        "text": "Filter coffee at your desk before standup",
         "size": 60,
         "sh": "hug",
         "font": "grotesk",
@@ -140,7 +140,7 @@
        },
        {
         "type": "text",
-        "text": "Two or three sentences about who this is for and why it helps them. Keep it short, people decide quickly.",
+        "text": "Fresh decoction, hot milk and steel tumblers for software teams in Indiranagar, Koramangala and HSR Layout. No app to install.",
         "size": 20,
         "sh": "hug",
         "color": "#475569",
@@ -162,7 +162,7 @@
           "children": [
            {
             "type": "text",
-            "text": "Get started",
+            "text": "Order coffee",
             "size": 16,
             "sh": "hug",
             "weight": 600,
@@ -188,7 +188,7 @@
           "children": [
            {
             "type": "text",
-            "text": "See how it works",
+            "text": "See the menu",
             "size": 16,
             "sh": "hug",
             "weight": 600,
@@ -246,7 +246,7 @@
     "children": [
      {
       "type": "text",
-      "text": "Why people choose us",
+      "text": "Why engineers choose us",
       "size": 40,
       "sh": "hug",
       "font": "grotesk",
@@ -284,7 +284,7 @@
          },
          {
           "type": "text",
-          "text": "Quick to start",
+          "text": "There before 10",
           "size": 22,
           "sh": "hug",
           "font": "grotesk",
@@ -298,7 +298,7 @@
          },
          {
           "type": "text",
-          "text": "Tell people how little it takes to begin, with a number if you have one.",
+          "text": "We leave Basavanagudi at 7, because we have met Silk Board.",
           "size": 16,
           "sh": "hug",
           "color": "#475569",
@@ -330,7 +330,7 @@
          },
          {
           "type": "text",
-          "text": "Works anywhere",
+          "text": "Works in any office",
           "size": 22,
           "sh": "hug",
           "font": "grotesk",
@@ -344,7 +344,7 @@
          },
          {
           "type": "text",
-          "text": "Name the places and devices where this works, so nobody has to ask.",
+          "text": "Tech parks, co-working floors, and the 2BHK your startup calls headquarters.",
           "size": 16,
           "sh": "hug",
           "color": "#475569",
@@ -376,7 +376,7 @@
          },
          {
           "type": "text",
-          "text": "Help from people",
+          "text": "Quick to respond",
           "size": 22,
           "sh": "hug",
           "font": "grotesk",
@@ -390,7 +390,7 @@
          },
          {
           "type": "text",
-          "text": "Say who answers when something goes wrong, and how fast.",
+          "text": "Message us on WhatsApp. We answer faster than your on-call.",
           "size": 16,
           "sh": "hug",
           "color": "#475569",
@@ -446,7 +446,7 @@
       "children": [
        {
         "type": "text",
-        "text": "Show it, then explain it",
+        "text": "Made the slow way",
         "size": 40,
         "sh": "hug",
         "font": "grotesk",
@@ -460,7 +460,7 @@
        },
        {
         "type": "text",
-        "text": "Put a picture of your work on the left and use this space for the story behind it. Click the picture to use your own.",
+        "text": "The decoction drips overnight, and nobody has tried to optimise it. Click the picture to use your own.",
         "size": 18,
         "sh": "hug",
         "color": "#475569",
@@ -518,7 +518,7 @@
     "children": [
      {
       "type": "text",
-      "text": "“They had it working in an afternoon. We should have done this a year ago.”",
+      "text": "“Our 10 o'clock standup used to start at 10:25. Now people come early for the coffee.”",
       "size": 32,
       "sh": "hug",
       "font": "lora",
@@ -530,7 +530,7 @@
      },
      {
       "type": "text",
-      "text": "Alex Kim, Bakery on the corner",
+      "text": "Priya, engineering manager in HSR Layout",
       "size": 16,
       "sh": "hug",
       "color": "#475569",
@@ -588,7 +588,7 @@
         "children": [
          {
           "type": "text",
-          "text": "Free",
+          "text": "One cup",
           "size": 18,
           "sh": "hug",
           "weight": 600,
@@ -598,7 +598,7 @@
          },
          {
           "type": "text",
-          "text": "$0",
+          "text": "₹40",
           "size": 44,
           "sh": "hug",
           "font": "grotesk",
@@ -611,7 +611,7 @@
          },
          {
           "type": "text",
-          "text": "For trying it out by yourself.",
+          "text": "For a Monday that needs help.",
           "size": 16,
           "sh": "hug",
           "color": "#475569",
@@ -627,7 +627,7 @@
           "children": [
            {
             "type": "text",
-            "text": "Choose Free",
+            "text": "Buy a cup",
             "size": 16,
             "sh": "hug",
             "weight": 600,
@@ -674,7 +674,7 @@
          },
          {
           "type": "text",
-          "text": "$12",
+          "text": "₹6,999",
           "size": 44,
           "sh": "hug",
           "font": "grotesk",
@@ -687,7 +687,7 @@
          },
          {
           "type": "text",
-          "text": "For groups that work on it every day.",
+          "text": "Ten cups a day, for a month.",
           "size": 16,
           "sh": "hug",
           "color": "#475569",
@@ -749,7 +749,7 @@
          },
          {
           "type": "text",
-          "text": "$40",
+          "text": "₹24,999",
           "size": 44,
           "sh": "hug",
           "font": "grotesk",
@@ -762,7 +762,7 @@
          },
          {
           "type": "text",
-          "text": "For when you need more than one team.",
+          "text": "Fifty cups a day, with GST invoice.",
           "size": 16,
           "sh": "hug",
           "color": "#475569",
@@ -831,7 +831,7 @@
     "children": [
      {
       "type": "text",
-      "text": "Ready when you are",
+      "text": "Your next standup deserves better coffee",
       "size": 44,
       "sh": "hug",
       "font": "grotesk",
@@ -846,7 +846,7 @@
      },
      {
       "type": "text",
-      "text": "Say what happens after they click.",
+      "text": "Order by 9 pm and it's there tomorrow morning.",
       "size": 18,
       "sh": "hug",
       "sw": "fill",
@@ -862,7 +862,7 @@
       "children": [
        {
         "type": "text",
-        "text": "Get started",
+        "text": "Order coffee",
         "size": 16,
         "sh": "hug",
         "weight": 600,
@@ -902,7 +902,7 @@
     "children": [
      {
       "type": "text",
-      "text": "© Northwind",
+      "text": "© Kaapi Commit, Bengaluru",
       "size": 15,
       "sh": "hug",
       "color": "#475569",
@@ -1006,7 +1006,7 @@
       "children": [
        {
         "type": "text",
-        "text": "Card title",
+        "text": "Masala dosa",
         "size": 22,
         "sh": "hug",
         "font": "grotesk",
@@ -1019,7 +1019,7 @@
        },
        {
         "type": "text",
-        "text": "A short text about what this is.",
+        "text": "Crisp, with extra chutney. Best before the 11 am sync.",
         "size": 16,
         "sh": "hug",
         "color": "#475569",

@@ -54,7 +54,7 @@ test("a published page looks the way it does in the editor", async ({ page, brow
   expect(published.length).toBe(inEditor.length);
   published.forEach((box, i) => box.forEach((value, j) => expect(Math.abs(value - inEditor[i][j]), `layer ${i}`).toBeLessThanOrEqual(2)));
   expect(failed).toEqual([]);
-  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Say what you do in one clear line");
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Filter coffee at your desk before standup");
 
   // Nothing sticks out on a phone, a tablet or a large screen.
   for (const viewport of [PHONE, { width: 820, height: 1000 }, { width: 1800, height: 1000 }]) {
