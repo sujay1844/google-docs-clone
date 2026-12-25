@@ -47,6 +47,8 @@ test("everyone sees where others are, what they selected, and drags while they h
     const { x, y } = await bob.locator("#overlay .cursor").boundingBox();
     return Math.hypot(x - 12 - place.x, y - 16 - place.y);
   }).toBeLessThan(3);
+  // The name goes away when she's still for a while.
+  await expect(bob.locator("#overlay .cursor")).toHaveCSS("font-size", "0px", { timeout: 6000 });
 
   await ann.context().close();
   await expect(bob.locator("#overlay .cursor, #overlay .around.other")).toHaveCount(0);
