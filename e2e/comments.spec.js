@@ -31,7 +31,7 @@ test("people can discuss a piece of text", async ({ browser }) => {
   const bob = await open(browser, path);
   await comment(ann, "Friday", "Thursday <b>please</b>");
   await expect(threads(bob)).toContainText("Thursday <b>please</b>");
-  expect(await highlighted(bob)).toBe("Friday");
+  await expect.poll(() => highlighted(bob)).toBe("Friday");
 
   await threads(bob).click();
   await send(bob, "Sure");
@@ -66,8 +66,10 @@ test("comments stay with their text while people edit", async ({ browser }) => {
   await select(ann, "Free-friday");
   await ann.keyboard.press("Backspace");
   for (const page of [ann, bob]) {
-    await expect(threads(page).filter({ hasText: "Hm" })).toContainText(/The text was deleted:\s+Friday/);
-    expect(await highlighted(page)).toBe("launch");
+    const orphan = threads(page).filter({ hasText: "Hm" });
+    await expect(orphan.locator("[data-orphaned]")).toBeVisible();
+    await expect(orphan.locator("[data-quote]")).toHaveText("Friday");
+    await expect.poll(() => highlighted(page)).toBe("launch");
   }
 });
 
