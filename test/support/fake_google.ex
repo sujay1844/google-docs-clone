@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.FakeGoogle do
+defmodule Pagejam.FakeGoogle do
   @moduledoc "Answers the requests that logging in with Google makes, with a real signature."
 
   @behaviour Assent.HTTPAdapter

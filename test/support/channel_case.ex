@@ -1,4 +1,4 @@
-defmodule GoogleDocsCloneWeb.ChannelCase do
+defmodule PagejamWeb.ChannelCase do
   @moduledoc """
   This module defines the test case to be used by
   channel tests.
@@ -11,7 +11,7 @@ defmodule GoogleDocsCloneWeb.ChannelCase do
   we enable the SQL sandbox, so changes done to the database
   are reverted at the end of every test. If you are using
   PostgreSQL, you can even run database tests asynchronously
-  by setting `use GoogleDocsCloneWeb.ChannelCase, async: true`, although
+  by setting `use PagejamWeb.ChannelCase, async: true`, although
   this option is not recommended for other databases.
   """
 
@@ -21,16 +21,16 @@ defmodule GoogleDocsCloneWeb.ChannelCase do
     quote do
       # Import conveniences for testing with channels
       import Phoenix.ChannelTest
-      import GoogleDocsClone.DataCase, only: [document_fixture: 1, document_fixture: 2]
-      import GoogleDocsCloneWeb.ChannelCase
+      import Pagejam.DataCase, only: [document_fixture: 1, document_fixture: 2]
+      import PagejamWeb.ChannelCase
 
       # The default endpoint for testing
-      @endpoint GoogleDocsCloneWeb.Endpoint
+      @endpoint PagejamWeb.Endpoint
     end
   end
 
   setup tags do
-    GoogleDocsClone.DataCase.setup_sandbox(tags)
+    Pagejam.DataCase.setup_sandbox(tags)
     :ok
   end
 end

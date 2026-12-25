@@ -1,5 +1,5 @@
 # See "Deploying to Fly.io" in the README.
-app = "google-docs-clone"
+app = "pagejam"
 primary_region = "iad"
 
 # Litestream needs time for a last backup. Fly sends SIGINT by default, which doesn't
@@ -10,7 +10,7 @@ kill_timeout = 40
 swap_size_mb = 256
 
 [env]
-  PHX_HOST = "google-docs-clone.fly.dev"
+  PHX_HOST = "pagejam.fly.dev"
 
 [mounts]
   source = "data"

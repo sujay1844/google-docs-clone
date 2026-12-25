@@ -12,16 +12,16 @@ import Config
 # If you use `mix release`, you need to explicitly enable the server
 # by passing the PHX_SERVER=true when you start it:
 #
-#     PHX_SERVER=true bin/google_docs_clone start
+#     PHX_SERVER=true bin/pagejam start
 #
 # Alternatively, you can use `mix phx.gen.release` to generate a `bin/server`
 # script that automatically sets the env var above.
 if System.get_env("PHX_SERVER") do
-  config :google_docs_clone, GoogleDocsCloneWeb.Endpoint, server: true
+  config :pagejam, PagejamWeb.Endpoint, server: true
 end
 
 if client_id = System.get_env("GOOGLE_CLIENT_ID") do
-  config :google_docs_clone, :google,
+  config :pagejam, :google,
     client_id: client_id,
     client_secret: System.fetch_env!("GOOGLE_CLIENT_SECRET"),
     # The browser tests use a stand-in for Google.
@@ -33,10 +33,10 @@ if config_env() == :prod do
     System.get_env("DATABASE_PATH") ||
       raise """
       environment variable DATABASE_PATH is missing.
-      For example: /etc/google_docs_clone/google_docs_clone.db
+      For example: /etc/pagejam/pagejam.db
       """
 
-  config :google_docs_clone, GoogleDocsClone.Repo,
+  config :pagejam, Pagejam.Repo,
     database: database_path,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "5")
 
@@ -55,11 +55,11 @@ if config_env() == :prod do
   host = System.get_env("PHX_HOST") || "example.com"
   port = String.to_integer(System.get_env("PORT") || "4000")
 
-  config :google_docs_clone, :invite_code, System.get_env("INVITE_CODE")
+  config :pagejam, :invite_code, System.get_env("INVITE_CODE")
 
-  config :google_docs_clone, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
+  config :pagejam, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
-  config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
+  config :pagejam, PagejamWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [
       # Enable IPv6 and bind on all interfaces.
@@ -76,7 +76,7 @@ if config_env() == :prod do
   # To get SSL working, you will need to add the `https` key
   # to your endpoint configuration:
   #
-  #     config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
+  #     config :pagejam, PagejamWeb.Endpoint,
   #       https: [
   #         ...,
   #         port: 443,
@@ -98,7 +98,7 @@ if config_env() == :prod do
   # We also recommend setting `force_ssl` in your config/prod.exs,
   # ensuring no data is ever sent via http, always redirecting to https:
   #
-  #     config :google_docs_clone, GoogleDocsCloneWeb.Endpoint,
+  #     config :pagejam, PagejamWeb.Endpoint,
   #       force_ssl: [hsts: true]
   #
   # Check `Plug.SSL` for all available options in `force_ssl`.

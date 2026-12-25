@@ -5,7 +5,7 @@ import { insert, insertAt, nameOf, setValues } from "./edits.js";
 import { apply, compose } from "./change.js";
 import { LayerView } from "./layer_view.js";
 import { buildTree } from "./tree.js";
-import library from "../../../lib/google_docs_clone/design/sections.json" with { type: "json" };
+import library from "../../../lib/pagejam/design/sections.json" with { type: "json" };
 
 // The menu with things that are ready to use: sections, buttons and this design's parts.
 

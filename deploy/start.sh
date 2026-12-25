@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-app="/app/bin/google_docs_clone start"
+app="/app/bin/pagejam start"
 
 if [ -z "$BACKUP_BUCKET" ]; then
   echo "BACKUP_BUCKET is not set, so documents are not backed up." >&2

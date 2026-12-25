@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.RewriteOperationsAsDeltas do
+defmodule Pagejam.Repo.Migrations.RewriteOperationsAsDeltas do
   use Ecto.Migration
 
   def change do

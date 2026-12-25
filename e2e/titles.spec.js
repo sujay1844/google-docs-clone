@@ -17,11 +17,11 @@ test("a new title appears for everyone and is kept", async ({ browser }) => {
   const path = await newPath(browser);
   const ann = await open(browser, path);
   const bob = await open(browser, path);
-  await expect(ann).toHaveTitle("Untitled document - Google Docs Clone");
+  await expect(ann).toHaveTitle("Untitled document - Pagejam");
 
   await title(ann).pressSequentially("Trip <b>plan</b>");
   await expect(title(bob)).toHaveValue("Trip <b>plan</b>");
-  await expect(bob).toHaveTitle("Trip <b>plan</b> - Google Docs Clone");
+  await expect(bob).toHaveTitle("Trip <b>plan</b> - Pagejam");
 
   await bob.reload();
   await expect(title(bob)).toHaveValue("Trip <b>plan</b>");
@@ -34,7 +34,7 @@ test("a document goes by its first line until it has a title", async ({ browser 
   await page.locator(".ql-editor").pressSequentially("# Trip to Lisbon");
   await page.keyboard.press("Enter");
   await page.keyboard.type("We leave on Friday");
-  await expect(page).toHaveTitle("Trip to Lisbon - Google Docs Clone");
+  await expect(page).toHaveTitle("Trip to Lisbon - Pagejam");
   await expect(page.locator("#status")).toHaveText("Saved");
   await page.getByRole("link", { name: "All documents" }).click();
   await expect(documents(page)).toContainText(["Trip to Lisbon"]);

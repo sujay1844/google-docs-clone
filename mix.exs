@@ -1,9 +1,9 @@
-defmodule GoogleDocsClone.MixProject do
+defmodule Pagejam.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :google_docs_clone,
+      app: :pagejam,
       version: "0.1.0",
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
@@ -20,7 +20,7 @@ defmodule GoogleDocsClone.MixProject do
   # Type `mix help compile.app` for more information.
   def application do
     [
-      mod: {GoogleDocsClone.Application, []},
+      mod: {Pagejam.Application, []},
       extra_applications: [:logger, :runtime_tools]
     ]
   end
@@ -72,10 +72,10 @@ defmodule GoogleDocsClone.MixProject do
         "tailwind.install --if-missing",
         "esbuild.install --if-missing"
       ],
-      "assets.build": ["tailwind google_docs_clone", "esbuild google_docs_clone"],
+      "assets.build": ["tailwind pagejam", "esbuild pagejam"],
       "assets.deploy": [
-        "tailwind google_docs_clone --minify",
-        "esbuild google_docs_clone --minify",
+        "tailwind pagejam --minify",
+        "esbuild pagejam --minify",
         "phx.digest"
       ]
     ]

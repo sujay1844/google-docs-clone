@@ -37,13 +37,13 @@ EXPOSE 4000
 
 ENV PHX_SERVER=true
 ENV RELEASE_DISTRIBUTION=none
-ENV DATABASE_PATH=/data/google_docs_clone.db
+ENV DATABASE_PATH=/data/pagejam.db
 RUN mkdir /data
 VOLUME /data
 
 COPY --from=litestream/litestream:0.5.21 /usr/local/bin/litestream /usr/local/bin/
 COPY deploy/litestream.yml /etc/litestream.yml
 COPY deploy/start.sh /usr/local/bin/start.sh
-COPY --from=build /app/_build/prod/rel/google_docs_clone ./
+COPY --from=build /app/_build/prod/rel/pagejam ./
 
 CMD ["start.sh"]

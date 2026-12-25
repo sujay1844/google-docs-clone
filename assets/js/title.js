@@ -11,7 +11,7 @@ let onEnter = () => input.blur();
 
 const render = () => {
   if (!dirty) input.value = saved;
-  document.title = `${input.value.trim() || input.placeholder} - Google Docs Clone`;
+  document.title = `${input.value.trim() || input.placeholder} - Pagejam`;
 };
 
 // What it's called without a title

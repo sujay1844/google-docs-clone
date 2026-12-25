@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.AddSharingToDocuments do
+defmodule Pagejam.Repo.Migrations.AddSharingToDocuments do
   use Ecto.Migration
 
   def change do

@@ -1,2 +1,2 @@
 ExUnit.start()
-Ecto.Adapters.SQL.Sandbox.mode(GoogleDocsClone.Repo, :manual)
+Ecto.Adapters.SQL.Sandbox.mode(Pagejam.Repo, :manual)

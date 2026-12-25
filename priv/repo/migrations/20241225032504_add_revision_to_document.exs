@@ -1,4 +1,4 @@
-defmodule GoogleDocsClone.Repo.Migrations.AddRevisionToDocument do
+defmodule Pagejam.Repo.Migrations.AddRevisionToDocument do
   use Ecto.Migration
 
   def change do
