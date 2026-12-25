@@ -149,7 +149,8 @@ test.describe("on a phone", () => {
 
   test("comments open in a panel", async ({ browser }) => {
     const path = await createDocument(browser, "We launch on Friday morning");
-    const page = await (await browser.newContext({ viewport: { width: 375, height: 667 } })).newPage();
+    const phone = { viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true };
+    const page = await (await browser.newContext(phone)).newPage();
     await page.goto(path);
     await saved(page);
     await comment(page, "Friday", "Thursday?");
