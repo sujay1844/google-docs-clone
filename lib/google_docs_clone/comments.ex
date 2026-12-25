@@ -28,7 +28,26 @@ defmodule GoogleDocsClone.Comments do
     |> List.first()
   end
 
-  @doc "Starts a thread about the text at `position`, as of `revision`."
+  @doc "Starts a thread at a place in a design, or about the text at `position` as of `revision`."
+  def start(document_id, %{x: x, y: y, layer: layer_id}, comment) do
+    {:ok, %{delta: design, revision: revision}} = DocumentServer.snapshot(document_id)
+
+    with {:ok, comment} <- validate(comment) do
+      {:ok,
+       Repo.insert!(%Thread{
+         document_id: document_id,
+         revision: revision,
+         position: 0,
+         length: 1,
+         layer: layer_id,
+         x: x / 1,
+         y: y / 1,
+         quote: layer_id && layer_name(design[layer_id]),
+         comments: [comment]
+       })}
+    end
+  end
+
   def start(document_id, %{revision: revision, position: position, length: length}, comment) do
     {:ok, %{delta: document, revision: latest}} = DocumentServer.snapshot(document_id)
     thread = %Thread{document_id: document_id, revision: revision, position: position}
@@ -107,6 +126,15 @@ defmodule GoogleDocsClone.Comments do
       |> Enum.reduce(thread, &move_along/2)
     end
   end
+
+  defp layer_name(layer) do
+    name = layer["name"] || layer["text"] || ""
+    name |> String.trim() |> String.slice(0, @max_quote_length)
+  end
+
+  # Places in a design move along with their layer.
+  defp move_along(%{revision: revision}, %{x: x} = thread) when x != nil,
+    do: %{thread | revision: revision}
 
   # Text typed right before or after the thread's text isn't part of it.
   defp move_along(%{delta: delta, revision: revision}, thread) do

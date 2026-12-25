@@ -17,11 +17,12 @@ defmodule GoogleDocsClone.Library do
 
   @type entry :: %{
           id: String.t(),
+          kind: String.t(),
           title: String.t(),
           updated_at: DateTime.t(),
           owner: String.t() | nil,
           owned?: boolean(),
-          preview: GoogleDocsClone.Delta.delta(),
+          preview: GoogleDocsClone.Delta.delta() | GoogleDocsClone.Design.design(),
           found: [{String.t(), boolean()}] | nil
         }
 
@@ -42,6 +43,7 @@ defmodule GoogleDocsClone.Library do
       |> limit(@limit + 1)
       |> select([document: d, owner: o], %{
         id: d.id,
+        kind: d.kind,
         title: d.title,
         updated_at: d.updated_at,
         owner_id: d.owner_id,
@@ -157,14 +159,17 @@ defmodule GoogleDocsClone.Library do
         else: Markdown.plain(document.text)
 
     document
-    |> Map.take([:id, :updated_at, :owner])
+    |> Map.take([:id, :kind, :updated_at, :owner])
     |> Map.merge(%{
-      title: Documents.display_title(document.title, document.text),
+      title: title(document),
       owned?: is_struct(viewer, User) and document.owner_id == viewer.id,
       preview: preview,
       found: if(words != [], do: found(document.content, words))
     })
   end
+
+  defp title(%{kind: "design"} = document), do: Documents.display_title(document)
+  defp title(document), do: Documents.display_title(document.title, document.text)
 
   # The text around the first match, as pieces that say whether they match.
   defp found(content, words) do

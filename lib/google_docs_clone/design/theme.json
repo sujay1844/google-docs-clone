@@ -1,0 +1,17 @@
+{
+  "fonts": {
+    "sans": ["System", "ui-sans-serif, system-ui, sans-serif"],
+    "serif": ["System serif", "ui-serif, Georgia, serif"],
+    "mono": ["System mono", "ui-monospace, Menlo, monospace"],
+    "inter": ["Inter", "'Inter Variable', ui-sans-serif, sans-serif"],
+    "grotesk": ["Space Grotesk", "'Space Grotesk Variable', ui-sans-serif, sans-serif"],
+    "playfair": ["Playfair Display", "'Playfair Display Variable', ui-serif, serif"],
+    "lora": ["Lora", "'Lora Variable', ui-serif, serif"],
+    "caveat": ["Caveat", "'Caveat Variable', cursive"]
+  },
+  "shadows": {
+    "small": "0 1px 3px rgb(15 23 42 / 0.16)",
+    "medium": "0 6px 20px rgb(15 23 42 / 0.14)",
+    "large": "0 20px 50px rgb(15 23 42 / 0.2)"
+  }
+}

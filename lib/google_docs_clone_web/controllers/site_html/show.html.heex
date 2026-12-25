@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{page_title(assigns)}</title>
+    <meta name="description" content={Design.HTML.description(@page)} />
+    <meta property="og:title" content={page_title(assigns)} />
+    <link :if={Design.HTML.web_fonts?(@page)} rel="stylesheet" href={~p"/assets/fonts.css"} />
+    {css()}
+    <style>
+      body { margin: 0; }
+    </style>
+  </head>
+  <body style={@page.layer["fill"] && "background:#{@page.layer["fill"]}"}>
+    <main>{@page |> Design.HTML.page(&href(&1, assigns)) |> raw()}</main>
+  </body>
+</html>

@@ -4,6 +4,7 @@ defmodule GoogleDocsClone.Documents do
 
   alias GoogleDocsClone.{
     Delta,
+    Design,
     DocumentServer,
     Export,
     Image,
@@ -21,6 +22,9 @@ defmodule GoogleDocsClone.Documents do
   @derive {Phoenix.Param, key: :id}
 
   schema "documents" do
+    # "document" or "design". They have the same fields, but what `delta`, `base` and
+    # `preview` have in them depends on the kind, see `type/1`.
+    field :kind, :string, default: "document"
     field :title, :string, default: ""
     # Rich text as a JSON delta. Empty for documents from before rich text, until they're opened.
     field :delta, :string
@@ -43,27 +47,33 @@ defmodule GoogleDocsClone.Documents do
   end
 
   @doc "Creates a document. It's private, unless nobody owns it."
-  def create(user, title \\ "", delta \\ Markdown.plain("")) do
+  def create(user, title \\ "", delta \\ Markdown.plain(""), kind \\ "document") do
     json = Jason.encode!(delta)
 
     Repo.insert!(%__MODULE__{
       id: Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false),
+      kind: kind,
       title: String.slice(title, 0, 200),
       delta: json,
       base: json,
-      content: Delta.text(delta),
-      preview: preview(delta),
+      content: type(kind).text(delta),
+      preview: preview(kind, delta),
       owner_id: user && user.id,
       link_role: if(user, do: nil, else: "editor")
     })
   end
 
   def copy(id, user) do
-    {:ok, %{title: title, delta: delta}} = DocumentServer.snapshot(id)
-    create(user, "Copy of #{display_title(title, Delta.text(delta))}", delta)
+    {:ok, %{delta: delta, kind: kind} = document} = DocumentServer.snapshot(id)
+    create(user, "Copy of #{display_title(document)}", delta, kind)
   end
 
-  def preview(delta), do: delta |> Export.preview() |> Jason.encode!()
+  @doc "The module for the contents of a document and for the changes to them."
+  def type("design"), do: Design
+  def type("document"), do: Delta
+
+  def preview("design", design), do: design |> Design.preview() |> Jason.encode!()
+  def preview("document", delta), do: delta |> Export.preview() |> Jason.encode!()
 
   @doc "Closes a document for everyone until its owner restores it."
   def trash(id), do: set_trashed_at(id, DateTime.utc_now(:second))
@@ -118,7 +128,12 @@ defmodule GoogleDocsClone.Documents do
     :ok
   end
 
-  @doc "A document without a title goes by its first line, see title.js."
+  def display_title(%{title: title, kind: "design"}),
+    do: if(String.trim(title) == "", do: "Untitled design", else: title)
+
+  def display_title(%{title: title, delta: delta}), do: display_title(title, Delta.text(delta))
+
+  @doc "A document without a title goes by its first line, see document.js."
   def display_title(title, text \\ "") do
     first_line = Regex.run(~r/\S.*/u, text)
 

@@ -1,0 +1,105 @@
+/* How the layers of a design look: in the editor, on the home page and on published pages. */
+.layer {
+  box-sizing: border-box;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  text-decoration: none;
+}
+.layer.text {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.layer.text > a {
+  color: inherit;
+}
+.layer.image {
+  display: block;
+  object-fit: cover;
+}
+.layer.image:not([src]) {
+  background: #e2e8f0;
+}
+/* A frame that's as large as what's in it would be gone while it's empty. */
+.layer.frame:empty {
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+}
+
+/* Published pages. Those that were drawn for a small screen stay as they are. */
+.page {
+  container: page / inline-size;
+}
+@container page (max-width: 640px) {
+  .adapts-phone .hide-phone {
+    display: none !important;
+  }
+  .adapts-phone .shrink {
+    font-size: var(--phone-size) !important;
+  }
+  .adapts-phone .layer.frame {
+    padding-inline: var(--phone-pad);
+  }
+  .adapts-phone .stack-phone {
+    height: auto !important;
+    flex-direction: column !important;
+  }
+  .adapts-phone .stack-phone.row {
+    align-items: var(--stacked-align) !important;
+  }
+  .adapts-phone .stack-phone.row > .layer {
+    flex: none !important;
+  }
+  .adapts-phone .stack-phone.grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .adapts-phone .stack-phone > .fill {
+    width: 100% !important;
+  }
+  .adapts-phone .stack-phone.free {
+    display: flex;
+    gap: 1.5rem;
+    padding: 1.5rem 1.25rem;
+  }
+  .adapts-phone .stack-phone.free > .layer {
+    position: relative !important;
+    inset: auto !important;
+    translate: none !important;
+    flex: none;
+    order: var(--order, 0);
+    max-width: 100%;
+  }
+}
+@container page (max-width: 1024px) {
+  .adapts-tablet .stack-tablet {
+    height: auto !important;
+    flex-direction: column !important;
+  }
+  .adapts-tablet .stack-tablet.row {
+    align-items: var(--stacked-align) !important;
+  }
+  .adapts-tablet .stack-tablet.row > .layer {
+    flex: none !important;
+  }
+  .adapts-tablet .stack-tablet.grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .adapts-tablet .stack-tablet > .fill {
+    width: 100% !important;
+  }
+  .adapts-tablet .stack-tablet.free {
+    display: flex;
+    gap: 1.5rem;
+    padding: 1.5rem 1.25rem;
+  }
+  .adapts-tablet .stack-tablet.free > .layer {
+    position: relative !important;
+    inset: auto !important;
+    translate: none !important;
+    flex: none;
+    order: var(--order, 0);
+    max-width: 100%;
+  }
+}
