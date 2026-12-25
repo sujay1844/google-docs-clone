@@ -1,0 +1,51 @@
+<aside
+  id="comments"
+  aria-label="Comments"
+  class="group text-sm max-xl:fixed max-xl:inset-y-0 max-xl:end-0 max-xl:z-20 max-xl:hidden max-xl:w-80 max-xl:max-w-[calc(100vw-2rem)] max-xl:overflow-y-auto max-xl:bg-slate-100 max-xl:p-4 max-xl:shadow-2xl max-xl:[&.open]:block"
+>
+  <div class="flex items-center justify-between pb-3 xl:hidden">
+    <h2 class="text-base font-semibold">Comments</h2>
+    <button
+      id="close-comments"
+      type="button"
+      class="cursor-pointer rounded-md px-3 py-1 font-medium text-blue-700 hover:bg-slate-200"
+    >
+      Close
+    </button>
+  </div>
+  <label hidden class="flex items-center gap-2 px-1 pb-2 text-slate-700">
+    <input id="show-resolved" type="checkbox" /> Show resolved (<span id="resolved-count"></span>)
+  </label>
+  <ul id="comment-list" class="relative max-xl:grid max-xl:gap-2"></ul>
+</aside>
+
+<template id="thread">
+  <li class="thread">
+    <p data-orphaned hidden class="pb-1 text-slate-600">The text was deleted:</p>
+    <blockquote data-quote hidden class="mb-2 border-s-2 border-amber-400 ps-2 text-slate-600">
+    </blockquote>
+    <ul data-comments class="grid gap-3"></ul>
+    <form class="grid gap-2 pt-3">
+      <textarea
+        rows="1"
+        maxlength="5000"
+        class="field-sizing-content max-h-60 min-h-10 w-full resize-none rounded-md border border-slate-400 bg-white px-2.5 py-2"
+      ></textarea>
+      <button class="cursor-pointer justify-self-start rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700">
+        Comment
+      </button>
+    </form>
+    <p role="alert" class="text-red-700 not-empty:pt-2"></p>
+    <div data-actions class="-ms-1.5 not-empty:pt-2"></div>
+  </li>
+</template>
+
+<template id="comment">
+  <li>
+    <header class="flex flex-wrap items-baseline gap-x-2">
+      <strong data-author class="font-semibold wrap-anywhere"></strong>
+      <time class="grow text-xs text-slate-600"></time>
+    </header>
+    <p data-body class="whitespace-pre-wrap wrap-anywhere"></p>
+  </li>
+</template>

@@ -33,6 +33,12 @@
     </div>
     <ul id="people" aria-label="People in this document" class="flex shrink-0 -space-x-1.5"></ul>
     <button
+      id="open-comments"
+      type="button"
+      hidden
+      class="shrink-0 cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-blue-700 hover:bg-slate-200 xl:hidden"
+    ></button>
+    <button
       id="share"
       type="button"
       class="shrink-0 cursor-pointer rounded-full bg-blue-600 px-4 py-1.5 font-medium text-white hover:bg-blue-700"
@@ -137,7 +143,7 @@
   </div>
 </div>
 
-<div class="grid grid-cols-[minmax(0,51rem)] justify-center md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)_13rem]">
+<div class="grid grid-cols-[minmax(0,51rem)] justify-center md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)] xl:grid-cols-[13rem_minmax(0,51rem)_18rem]">
   <nav
     id="outline"
     aria-label="Outline"
@@ -147,12 +153,22 @@
     <p class="px-2 text-slate-600">Headings you add will show up here.</p>
     <ul class="max-h-[70vh] overflow-y-auto"></ul>
   </nav>
-  <main class="min-w-0 max-w-[51rem]">
+  <main id="page" class="relative min-w-0 max-w-[51rem]">
     <div class="min-h-[calc(100dvh-8rem)] bg-white px-5 py-6 md:min-h-[66rem] md:rounded-sm md:px-[6rem] md:py-[5.5rem] md:shadow-md">
       <div id="editor"></div>
     </div>
+    <button
+      id="add-comment"
+      type="button"
+      hidden
+      title="Comment (Ctrl/⌘ + Alt + M)"
+      class="absolute end-0 z-10 cursor-pointer rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-blue-700 shadow-md hover:bg-blue-50 md:-end-4"
+    >
+      Comment
+    </button>
     <p id="word-count" class="px-5 py-3 text-right text-sm text-slate-600 md:px-0"></p>
   </main>
+  <.comments />
 </div>
 
 <.share_dialog role={@role} link_role={@link_role} current_user={@current_user} />
@@ -163,6 +179,7 @@
     delta: "<%= @delta %>",
     revision: <%= @revision %>,
     role: "<%= @role %>",
+    user_id: <%= if @current_user, do: @current_user.id, else: "null" %>,
   };
 </script>
 <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>
