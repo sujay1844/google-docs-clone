@@ -16,7 +16,7 @@ defmodule GoogleDocsClone.LibraryTest do
     do: viewer |> Library.list(view, search) |> Map.fetch!(:documents) |> Enum.map(& &1.id)
 
   test "lists leave out documents that someone can't open any more", %{ann: ann, bob: bob} do
-    [private, by_email, by_link] = for _ <- 1..3, do: Documents.create(ann).id
+    [private, by_email, by_link] = for _ <- 1..3, do: Documents.create(ann, "Plan").id
     :ok = Sharing.set_member(by_email, bob.email, "viewer")
     :ok = Sharing.set_link_role(by_link, "viewer")
 
@@ -30,7 +30,7 @@ defmodule GoogleDocsClone.LibraryTest do
   end
 
   test "documents show up in the right views", %{ann: ann, bob: bob} do
-    [mine, shared, stranger] = for user <- [ann, bob, bob], do: Documents.create(user).id
+    [mine, shared, stranger] = for user <- [ann, bob, bob], do: Documents.create(user, "Plan").id
     :ok = Sharing.set_member(shared, ann.email, "viewer")
 
     assert Enum.sort(ids(ann)) == Enum.sort([mine, shared])
@@ -48,8 +48,35 @@ defmodule GoogleDocsClone.LibraryTest do
     assert {ids(ann), ids(ann, "trash")} == {[mine], []}
   end
 
+  test "documents without a title go by their first line", %{ann: ann} do
+    %{id: id} = Documents.create(ann)
+    title = fn -> hd(Library.list(ann).documents).title end
+    assert Library.list(ann).documents == []
+
+    insert = %{"ops" => [%{"insert" => "\n  Trip to Lisbon \nWe leave on Friday"}]}
+    :ok = DocumentServer.apply_delta(id, "op-1", insert, 0, %{user_id: ann.id, name: "Ann"})
+    assert title.() == "Trip to Lisbon"
+
+    :ok = DocumentServer.set_title(id, "Holiday")
+    assert title.() == "Holiday"
+  end
+
+  test "documents that nobody wrote anything in are left out", %{ann: ann, bob: bob} do
+    [unused, shared, cleared] = for _ <- 1..3, do: Documents.create(ann).id
+    :ok = Sharing.set_member(shared, bob.email, "viewer")
+
+    for {id, delta} <- [{"a", %{"insert" => "x"}}, {"b", %{"delete" => 1}}] do
+      revision = if id == "a", do: 0, else: 1
+      :ok = DocumentServer.apply_delta(cleared, id, %{"ops" => [delta]}, revision)
+    end
+
+    assert Enum.sort(ids(ann)) == Enum.sort([shared, cleared])
+    assert ids(bob) == [shared]
+    assert ids([unused]) == []
+  end
+
   test "documents that were taken off the list come back when they're opened", %{bob: bob} do
-    %{id: id} = Documents.create(nil)
+    %{id: id} = Documents.create(nil, "Plan")
     DocumentVisit.record(bob, [id])
     DocumentVisit.hide(bob, id)
     assert ids(bob) == []

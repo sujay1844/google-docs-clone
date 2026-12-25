@@ -16,7 +16,7 @@ const highlighted = (page) =>
 
 const send = async (page, text) => {
   await page.locator(".thread.active textarea").fill(text);
-  await page.locator(".thread.active").getByRole("button", { name: "Comment" }).click();
+  await page.locator(".thread.active").locator("form button").click();
   await expect(threads(page).filter({ hasText: text })).toBeVisible();
 };
 const comment = async (page, about, text) => {
@@ -34,6 +34,7 @@ test("people can discuss a piece of text", async ({ browser }) => {
   await expect.poll(() => highlighted(bob)).toBe("Friday");
 
   await threads(bob).click();
+  await expect(threads(bob).getByRole("button", { name: "Reply" })).toBeVisible();
   await send(bob, "Sure");
   await expect(threads(ann)).toContainText("Sure");
 
@@ -162,4 +163,18 @@ test.describe("on a phone", () => {
     await expect(threads(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   });
+});
+
+test("a comment that isn't sent yet can be cancelled, and keeps its text until then", async ({ page }) => {
+  await newDocument(page);
+  await page.keyboard.type("Hello there");
+  await page.evaluate(() => window.editor.setSelection(0, 5, "user"));
+  await page.getByRole("button", { name: "Comment", exact: true }).first().click();
+  const text = page.getByLabel("Write a comment");
+  await text.fill("Not sure");
+  await text.press("Escape");
+  await expect(text).toBeVisible();
+  await expect(text).toHaveValue("Not sure");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".thread")).toHaveCount(0);
 });

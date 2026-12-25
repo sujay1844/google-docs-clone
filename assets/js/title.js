@@ -1,6 +1,8 @@
 import { channel } from "./document_socket";
+import { quill } from "./editor";
 
 const SAVE_DELAY_MS = 300;
+const MAX_FIRST_LINE = 80;
 
 const input = document.getElementById("title");
 let saved = input.value; // Latest title from the server
@@ -12,6 +14,16 @@ const render = () => {
   if (!dirty) input.value = saved;
   document.title = `${input.value.trim() || input.placeholder} - Google Docs Clone`;
 };
+
+// A document without a title goes by its first line, see documents.ex.
+const showFirstLine = () => {
+  const firstLine = quill.getText().match(/\S.*/)?.[0].slice(0, MAX_FIRST_LINE).toWellFormed().trim();
+  const title = firstLine || "Untitled document";
+  if (input.placeholder === title) return;
+  input.placeholder = title;
+  render();
+};
+quill.on("text-change", showFirstLine);
 
 const save = () => {
   clearTimeout(saveTimer);
@@ -39,6 +51,11 @@ input.addEventListener("input", () => {
   saveTimer = setTimeout(save, SAVE_DELAY_MS);
 });
 input.addEventListener("change", save);
+input.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  quill.focus();
+});
 channel.on("title", receiveTitle);
 
 // After every (re)join: catch up, then resend a title that wasn't confirmed.

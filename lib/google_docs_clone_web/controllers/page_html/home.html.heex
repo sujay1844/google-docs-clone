@@ -42,6 +42,18 @@
     That file couldn't be imported. It has to be a Markdown or text file of at most 1 MB.
   </p>
 
+  <div
+    :if={id = @flash["trashed"]}
+    role="status"
+    data-once
+    class="mt-4 flex items-center gap-4 rounded-lg bg-slate-900 px-4 py-2.5 text-white"
+  >
+    The document is in the trash.
+    <.form for={%{}} action={~p"/document/#{id}/trash"} method="delete">
+      <button class="cursor-pointer font-medium text-blue-300 hover:underline">Undo</button>
+    </.form>
+  </div>
+
   <section id="start" hidden={@search != "" or @view == "trash"} aria-labelledby="start-title">
     <h2 id="start-title" class="pt-6 pb-3 text-sm font-medium text-slate-600">
       Start something new
@@ -119,6 +131,9 @@
       </nav>
     </div>
 
+    <p :if={!@current_user && @google_login} class="-mt-2 pb-4 text-sm text-slate-600">
+      Only this browser has this list, and anyone with a document's link can open it. Log in to keep your documents private and find them on any device.
+    </p>
     <p :if={@list.documents == []} class="py-8 text-slate-600">{nothing_here(assigns)}</p>
 
     <ul
@@ -128,7 +143,7 @@
     >
       <li
         :for={document <- @list.documents}
-        class="relative flex flex-col rounded-xl border border-slate-300 bg-slate-50 hover:border-blue-500 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-blue-600"
+        class="relative flex flex-col rounded-xl border border-slate-300 bg-slate-50 has-[h2_a]:hover:border-blue-500 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-blue-600"
       >
         <div class="overflow-hidden rounded-t-xl border-b border-slate-200">
           <.thumbnail delta={document.preview} />
@@ -137,12 +152,12 @@
           <div class="min-w-0 flex-1">
             <h2 class="truncate font-medium">
               <%= if @view == "trash" do %>
-                {Documents.display_title(document.title)}
+                {document.title}
               <% else %>
                 <a
                   href={~p"/document/#{document.id}"}
                   class="outline-none after:absolute after:inset-0 after:rounded-xl"
-                >{Documents.display_title(document.title)}</a>
+                >{document.title}</a>
               <% end %>
             </h2>
             <p :if={document.found} class="line-clamp-3 text-sm text-slate-700">
@@ -162,12 +177,19 @@
                                                                                                                                                                                          do:
                                                                                                                                                                                            " · #{document.owner}"}
             </p>
-          </div>
-          <.menu label={"Actions for #{Documents.display_title(document.title)}"}>
-            <%= if @view == "trash" do %>
-              <.menu_action action={~p"/document/#{document.id}/trash"} method="delete">
+            <.form
+              :if={@view == "trash"}
+              for={%{}}
+              action={~p"/document/#{document.id}/trash"}
+              method="delete"
+            >
+              <button class="cursor-pointer py-1 text-sm font-medium text-blue-700 hover:underline">
                 Restore
-              </.menu_action>
+              </button>
+            </.form>
+          </div>
+          <.menu label={"Actions for #{document.title}"}>
+            <%= if @view == "trash" do %>
               <.menu_action
                 action={~p"/document/#{document.id}"}
                 method="delete"

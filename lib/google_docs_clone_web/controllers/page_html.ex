@@ -4,7 +4,7 @@ defmodule GoogleDocsCloneWeb.PageHTML do
   """
   use GoogleDocsCloneWeb, :html
 
-  alias GoogleDocsClone.{Documents, Export, Templates}
+  alias GoogleDocsClone.{Export, Templates}
 
   embed_templates "page_html/*"
 
@@ -15,7 +15,7 @@ defmodule GoogleDocsCloneWeb.PageHTML do
     ~H"""
     <div class="h-36 overflow-hidden bg-white" aria-hidden="true">
       <div class="document w-[calc(100%/0.3)] origin-top-left scale-[0.3] px-[4rem] py-[3.5rem] select-none">
-        {@delta |> Export.HTML.render(links: false) |> raw()}
+        {@delta |> Export.HTML.render() |> raw()}
       </div>
     </div>
     """

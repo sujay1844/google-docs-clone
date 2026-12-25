@@ -390,3 +390,15 @@ test("a document opens when the browser's storage doesn't respond", async ({ bro
   await saved(page);
   await expect(editor(await open(browser, path))).toHaveText("Still Start");
 });
+
+test("the copy for offline doesn't repeat a message that was shown once", async ({ browser }) => {
+  const page = await open(browser, await createDocument(browser, "Start"));
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.getByRole("link", { name: "Version history" }).click();
+  await page.getByLabel("Point in time").press("Home");
+  await page.getByRole("button", { name: "Restore this version" }).click();
+  await expect(page.locator("#message")).toContainText("Went back to an older version.");
+  const copy = () => page.evaluate(() => caches.match(location.pathname).then((response) => response?.text()));
+  await expect.poll(copy).toContain('id="message"');
+  await expect.poll(copy).not.toContain("Went back");
+});

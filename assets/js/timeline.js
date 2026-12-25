@@ -3,6 +3,7 @@ import "./line_types.js";
 
 const CHECKPOINT_EVERY = 64;
 const SESSION_GAP_MS = 30 * 60 * 1000;
+const MIN_LOSS = 10;
 
 // Composing halves keeps the deltas small for as long as possible.
 const composeAll = (deltas) => {
@@ -46,16 +47,21 @@ export class Timeline {
     return document.compose(composeAll(this.operations.slice(from, to).map(({ delta }) => delta)));
   }
 
-  // Edits that were made around the same time, as { start, end, from, to, authors }.
-  // `end` is the position after the last one.
+  // Edits that were made around the same time, as { start, end, from, to, authors, isLoss }.
+  // `end` is the position after the last one. Deleting a lot starts a new session, so that
+  // the one before it ends with everything still there.
   sessions() {
     const sessions = [];
-    this.operations.forEach(({ at, author }, i) => {
+    let length = this.checkpoints[0].length();
+    this.operations.forEach(({ delta, at, author }, i) => {
       const last = sessions.at(-1);
-      if (last && at - last.to < SESSION_GAP_MS) {
+      const deleted = delta.reduce((sum, op) => sum + (op.delete ?? 0), 0);
+      const isLoss = deleted >= Math.max(MIN_LOSS, length / 3);
+      length += delta.changeLength();
+      if (last && at - last.to < SESSION_GAP_MS && !isLoss) {
         Object.assign(last, { end: i + 1, to: at });
         last.authors.add(author);
-      } else sessions.push({ start: i, end: i + 1, from: at, to: at, authors: new Set([author]) });
+      } else sessions.push({ start: i, end: i + 1, from: at, to: at, authors: new Set([author]), isLoss });
     });
     return sessions;
   }

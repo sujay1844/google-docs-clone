@@ -13,8 +13,7 @@
     :for={
       {format, label} <- [
         {"word", "Word (.docx)"},
-        {"markdown", "Markdown (.md)"},
-        {"html", "Web page (.html)"}
+        {"markdown", "Markdown (.md)"}
       ]
     }
     href={~p"/document/#{@id}/export/#{format}"}

@@ -29,6 +29,17 @@ test("a new title appears for everyone and is kept", async ({ browser }) => {
   await expect(documents(bob)).toContainText(["Trip <b>plan</b>"]);
 });
 
+test("a document goes by its first line until it has a title", async ({ browser }) => {
+  const page = await open(browser, await newPath(browser));
+  await page.locator(".ql-editor").pressSequentially("# Trip to Lisbon");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("We leave on Friday");
+  await expect(page).toHaveTitle("Trip to Lisbon - Google Docs Clone");
+  await expect(page.locator("#status")).toHaveText("Saved");
+  await page.getByRole("link", { name: "All documents" }).click();
+  await expect(documents(page)).toContainText(["Trip to Lisbon"]);
+});
+
 test("someone else's rename does not interrupt typing", async ({ browser }) => {
   const path = await newPath(browser);
   const ann = await open(browser, path);

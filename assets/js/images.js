@@ -7,7 +7,7 @@ const MAX_SIDE = 2000;
 const KEEP_BYTES = 1_000_000; // Smaller files are kept as they are
 const MAX_BYTES = 5_000_000;
 
-const message = document.getElementById("image-message");
+const message = document.getElementById("message");
 const tools = document.getElementById("image-tools");
 const csrfToken = document.querySelector("meta[name=csrf-token]").content;
 let hideTimer = null;
@@ -19,6 +19,8 @@ const show = (text, seconds) => {
   message.hidden = !text;
   if (seconds) hideTimer = setTimeout(show, seconds * 1000, "");
 };
+
+if (!message.hidden) show(message.textContent, 6);
 
 const toBlob = (canvas, type) => new Promise((resolve) => canvas.toBlob(resolve, type, 0.85));
 

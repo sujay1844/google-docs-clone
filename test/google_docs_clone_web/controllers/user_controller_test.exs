@@ -4,7 +4,7 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
   import Ecto.Query
   import ExUnit.CaptureLog
 
-  alias GoogleDocsClone.{Accounts, FakeGoogle, Repo}
+  alias GoogleDocsClone.{Accounts, FakeGoogle, Repo, Sharing}
   alias GoogleDocsClone.Accounts.{User, UserToken}
   alias GoogleDocsCloneWeb.{Endpoint, UserAuth}
 
@@ -161,11 +161,34 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
     assert conn |> log_in(@bob) |> listed_ids() == []
   end
 
+  test "documents made before logging in become this person's", %{conn: conn} do
+    guest = post(conn, ~p"/document")
+    "/document/" <> made = redirected_to(guest)
+    document_fixture("opened")
+
+    guest |> get(~p"/document/opened") |> log_in()
+    owner = Repo.get_by!(User, google_id: @ann["sub"])
+    assert Sharing.role(made, owner) == "owner"
+    # Whoever has the link already can still use it.
+    assert Sharing.role(made, nil) == "editor"
+    assert Sharing.role("opened", owner) == "editor"
+
+    # Someone else who logs in to the same browser later doesn't get it.
+    guest |> log_in(@bob)
+    assert Sharing.role(made, Repo.get_by!(User, google_id: @bob["sub"])) == "editor"
+  end
+
   test "a full document list leaves room in the cookie to log in", %{conn: conn} do
     put_env(:invite_code, "let-me-in")
-    ids = for i <- 1..50, do: String.pad_leading("#{i}", 40, "x")
+    ids = for i <- 1..40, do: String.pad_leading("#{i}", 40, "x")
     email = String.duplicate("a", 64) <> "@example.com"
-    conn = conn |> init_test_session(recent_documents: ids) |> log_in(%{@ann | "email" => email})
+    created = for _ <- 1..20, do: String.duplicate("x", 22)
+
+    conn =
+      conn
+      |> init_test_session(recent_documents: ids, created_documents: created)
+      |> log_in(%{@ann | "email" => email})
+
     assert redirected_to(conn) == ~p"/invite"
   end
 

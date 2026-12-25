@@ -55,7 +55,6 @@ test("the history plays from the first letter to the latest version", async () =
   await expect(ann.locator("#moment")).toHaveText("The beginning");
 
   // Playing step by step must end where jumping there directly does.
-  await ann.getByLabel("Speed").selectOption("3× faster");
   await play(ann);
   await expect(ann.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect(editor(ann).locator("h1")).toHaveText("Our Plan");
@@ -64,6 +63,14 @@ test("the history plays from the first letter to the latest version", async () =
   await ann.reload();
   await expect(editor(ann).locator("h1")).toHaveText("Our Plan");
   expect(await editor(ann).innerHTML()).toBe(played);
+});
+
+test("a document without edits says so instead of showing an empty timeline", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await newDocument(page);
+  await page.getByRole("link", { name: "Version history" }).click();
+  await expect(page.getByText("Nothing has changed yet")).toBeVisible();
+  for (const name of ["Play", "Restore this version"]) await expect(page.getByRole("button", { name })).toBeHidden();
 });
 
 test("restoring a version changes the document for everyone", async ({ browser }) => {
@@ -75,9 +82,11 @@ test("restoring a version changes the document for everyone", async ({ browser }
 
   const page = await openAs(browser, "Cleo", path);
   await page.getByRole("link", { name: "Version history" }).click();
-  await expect(page.getByRole("button", { name: "Restore this version" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Restore this version" })).toBeHidden();
+  await expect(page.getByText("This is the latest version.")).toBeVisible();
   await rewindTo(page, "Our Plan");
   await page.getByRole("button", { name: "Restore this version" }).click();
+  await expect(page.getByText("Went back to an older version.")).toBeVisible();
 
   for (const person of [page, ann, bob]) {
     await expect(editor(person).locator("h1")).toHaveText("Our Plan");
@@ -93,12 +102,25 @@ test("restoring a version changes the document for everyone", async ({ browser }
   await expect(page.locator("#sessions")).toContainText("Cleo");
 });
 
+test("text that was deleted by mistake is one click away", async () => {
+  await editor(ann).focus();
+  await ann.keyboard.press("ControlOrMeta+a");
+  await ann.keyboard.type("oops");
+  await saved(ann);
+  await ann.getByRole("link", { name: "Version history" }).click();
+  await expect(ann.locator("#sessions li")).toContainText(["Deleted a lot of text", "Bob"]);
+  await ann.locator("#sessions li button").last().click();
+  await expect(editor(ann).locator("h1")).toHaveText("Our Plan");
+  await ann.getByRole("button", { name: "Restore this version" }).click();
+  await expect(editor(bob).locator("h1")).toHaveText("Our Plan");
+});
+
 test("comments keep their place when a version is restored", async () => {
   await ann.evaluate(() => window.editor.setSelection(4, 4, "user"));
   await ann.getByRole("button", { name: "Comment", exact: true }).first().click();
   await ann.locator(".thread textarea").fill("Good name");
   await ann.locator(".thread form button").click();
-  await expect(bob.locator("#open-comments")).toHaveText("Comments (1)");
+  await expect(bob.locator("#open-comments")).toContainText("Comments (1)");
   await typeAtStart(bob, "Brilliant. ");
   await saved(bob);
 

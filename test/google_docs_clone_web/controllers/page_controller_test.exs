@@ -26,7 +26,7 @@ defmodule GoogleDocsCloneWeb.PageControllerTest do
     long_id = String.duplicate("y", 5000)
     for id <- [long_id | ids], do: document_fixture(id)
     conn = Enum.reduce(ids, conn, &get(&2, ~p"/document/#{&1}"))
-    assert listed_ids(conn) == ids |> Enum.reverse() |> Enum.take(50)
+    assert listed_ids(conn) == ids |> Enum.reverse() |> Enum.take(40)
 
     conn = get(conn, ~p"/document/#{long_id}")
     assert html_response(conn, 200)

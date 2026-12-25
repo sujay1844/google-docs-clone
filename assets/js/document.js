@@ -99,6 +99,7 @@ quill.on("text-change", (delta, before, source) => {
 watchInlineShortcuts(quill);
 startComments(sync);
 startTitle(title, keepSoon);
+if (canEdit() && quill.getLength() === 1) quill.focus({ preventScroll: true });
 
 const receiveCursor = (cursor) => {
   const { id, revision, range } = cursor;

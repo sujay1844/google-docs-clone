@@ -124,8 +124,7 @@ defmodule GoogleDocsClone.ExportTest do
       ])
 
     refute html(delta) =~ "<script>"
-    refute IO.iodata_to_binary(Export.HTML.file(evil, delta, %{})) =~ "<script>"
-    refute delta |> Export.HTML.render(links: false) |> IO.iodata_to_binary() =~ "<a "
+    refute html(delta) =~ "<a "
   end
 
   test "Word files are archives of valid XML" do
@@ -158,9 +157,6 @@ defmodule GoogleDocsClone.ExportTest do
     images = %{"/images/a" => image, "/images/b" => %{image | content_type: "image/webp"}}
     file = &(Export.file("a", delta, &1, images).content |> IO.iodata_to_binary())
 
-    assert file.("html") =~
-             ~s(src="data:image/png;base64,UE5H" alt="A &quot;cat&quot;" width="300")
-
     assert file.("markdown") =~ ~r"^!\[A \"cat\"\]\(http.+/images/a\)"
 
     {:ok, files} = :zip.unzip(file.("word"), [:memory])
@@ -176,25 +172,8 @@ defmodule GoogleDocsClone.ExportTest do
     assert document =~ "<w:hyperlink"
   end
 
-  test "a picture that's in a document many times doesn't make a huge file" do
-    delta = document(List.duplicate(%{"image" => "/images/a"}, 100) ++ ["\n"])
-
-    image = %{
-      content_type: "image/png",
-      width: 1,
-      height: 1,
-      data: String.duplicate("a", 5_000_000)
-    }
-
-    file = Export.file("a", delta, "html", %{"/images/a" => image}).content
-    assert IO.iodata_length(file) < 34_000_000
-
-    assert file |> IO.iodata_to_binary() |> String.split(~r"src=.http[^ ]+/images/a") |> length() ==
-             96
-  end
-
   test "an empty or unnamed document can be exported too" do
-    for format <- ~w(markdown html word) do
+    for format <- ~w(markdown word) do
       assert %{name: "document." <> _} = Export.file(" ", document(["\n"]), format)
     end
 

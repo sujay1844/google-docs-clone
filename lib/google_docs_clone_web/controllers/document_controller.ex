@@ -1,18 +1,22 @@
 defmodule GoogleDocsCloneWeb.DocumentController do
   use GoogleDocsCloneWeb, :controller
 
-  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit, Export, Image}
+  alias GoogleDocsClone.{Delta, Documents, DocumentServer, DocumentVisit, Export, Image}
   alias GoogleDocsClone.{Markdown, Sharing, Templates}
   alias GoogleDocsCloneWeb.GoogleLogin
 
   # Without an account, the list lives in the session cookie, which browsers limit to 4 KB.
-  @max_recent 50
+  @max_recent 40
   @max_recent_id_bytes 40
+  @max_created 20
   @max_import_bytes 1_000_000
 
   def create(conn, %{"from" => id}) do
     user = conn.assigns.current_user
-    if Sharing.role(id, user), do: open(conn, Documents.copy(id, user)), else: no_access(conn, id)
+
+    if Sharing.role(id, user),
+      do: open_new(conn, Documents.copy(id, user)),
+      else: no_access(conn, id)
   end
 
   def create(conn, %{"file" => %Plug.Upload{path: path, filename: name}}) do
@@ -22,7 +26,7 @@ defmodule GoogleDocsCloneWeb.DocumentController do
       extension = Path.extname(name)
       convert = if extension == ".txt", do: &Markdown.plain/1, else: &Markdown.to_delta/1
       title = Path.basename(name, extension)
-      open(conn, Documents.create(conn.assigns.current_user, title, convert.(text)))
+      open_new(conn, Documents.create(conn.assigns.current_user, title, convert.(text)))
     else
       _ -> redirect(conn, to: ~p"/?import=failed")
     end
@@ -30,10 +34,19 @@ defmodule GoogleDocsCloneWeb.DocumentController do
 
   def create(conn, params) do
     template = Templates.get(params["template"]) || %{title: "", delta: Markdown.plain("")}
-    open(conn, Documents.create(conn.assigns.current_user, template.title, template.delta))
+    open_new(conn, Documents.create(conn.assigns.current_user, template.title, template.delta))
   end
 
-  defp open(conn, document), do: redirect(conn, to: ~p"/document/#{document}")
+  defp open_new(conn, document),
+    do: conn |> remember_created(document) |> redirect(to: ~p"/document/#{document}")
+
+  # Someone who logs in later gets these, see user_auth.ex.
+  defp remember_created(%{assigns: %{current_user: nil}} = conn, document) do
+    created = get_session(conn, :created_documents, [])
+    put_session(conn, :created_documents, Enum.take([document.id | created], @max_created))
+  end
+
+  defp remember_created(conn, _document), do: conn
 
   def show(conn, %{"id" => id}) do
     case Sharing.role(id, conn.assigns.current_user) do
@@ -44,10 +57,11 @@ defmodule GoogleDocsCloneWeb.DocumentController do
 
   def history(conn, %{"id" => id}) do
     if can_edit?(conn, id) do
-      {:ok, %{title: title}} = DocumentServer.snapshot(id)
+      {:ok, %{title: title, delta: delta}} = DocumentServer.snapshot(id)
+      title = Documents.display_title(title, Delta.text(delta))
 
       render(conn, :history,
-        page_title: "History of #{Documents.display_title(title)}",
+        page_title: "History of #{title}",
         id: id,
         title: title,
         history: DocumentServer.history(id)
@@ -68,7 +82,10 @@ defmodule GoogleDocsCloneWeb.DocumentController do
           else: %{name: String.slice(name, 0, 40)}
 
       :ok = DocumentServer.restore(id, String.to_integer(revision), author)
-      redirect(conn, to: ~p"/document/#{id}")
+
+      conn
+      |> put_flash(:info, "Went back to an older version. The newer one is still in the history.")
+      |> redirect(to: ~p"/document/#{id}")
     else
       no_access(conn, id)
     end
@@ -77,7 +94,7 @@ defmodule GoogleDocsCloneWeb.DocumentController do
   def export(conn, %{"id" => id, "format" => format}) do
     with role when role != nil <- Sharing.role(id, conn.assigns.current_user),
          {:ok, %{title: title, delta: delta}} <- DocumentServer.snapshot(id),
-         title = Documents.display_title(title),
+         title = Documents.display_title(title, Delta.text(delta)),
          %{} = file <- Export.file(title, delta, format, Image.in_document(delta)) do
       content = {:binary, IO.iodata_to_binary(file.content)}
       send_download(conn, content, filename: file.name, content_type: file.type)
@@ -89,7 +106,7 @@ defmodule GoogleDocsCloneWeb.DocumentController do
   def trash(conn, %{"id" => id}) do
     as_owner(conn, id, fn ->
       Documents.trash(id)
-      redirect(conn, to: ~p"/")
+      conn |> put_flash(:trashed, id) |> redirect(to: ~p"/")
     end)
   end
 
@@ -143,7 +160,7 @@ defmodule GoogleDocsCloneWeb.DocumentController do
     |> assign(:role, role)
     |> assign(:link_role, link_role)
     |> assign(:title, title)
-    |> assign(:page_title, Documents.display_title(title))
+    |> assign(:page_title, Documents.display_title(title, Delta.text(delta)))
     |> assign(:delta, delta |> Jason.encode!() |> Base.encode64())
     |> assign(:revision, revision)
     |> render(:document)

@@ -3,7 +3,7 @@ import { quill } from "./editor";
 const UPDATE_DELAY_MS = 200;
 
 const outline = document.getElementById("outline");
-const wordCount = document.getElementById("word-count");
+const wordCounts = document.querySelectorAll("[data-word-count]");
 const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 let timer = null;
 
@@ -29,7 +29,8 @@ const update = () => {
   outline.querySelector("p").hidden = headings.length > 0;
 
   const words = [...segmenter.segment(quill.getText())].filter((part) => part.isWordLike).length;
-  wordCount.textContent = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
+  const count = `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
+  wordCounts.forEach((element) => (element.textContent = count));
 };
 
 quill.on("text-change", () => (timer ??= setTimeout(update, UPDATE_DELAY_MS)));

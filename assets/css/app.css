@@ -8,7 +8,7 @@
 
 @layer components {
   .avatar {
-    @apply grid size-8 place-items-center rounded-full text-xs font-semibold text-white ring-2 ring-white;
+    @apply grid size-6 place-items-center rounded-full text-[0.625rem] font-semibold text-white ring-2 ring-white md:size-8 md:text-xs;
   }
   .avatar::before {
     content: attr(data-initials);
@@ -46,8 +46,8 @@
   .thread.active {
     @apply cursor-auto border-blue-400 bg-white shadow-lg;
   }
-  .thread:not(.active) form,
-  .thread:not(.active) [data-actions],
+  .thread:not(.active, .draft) form,
+  .thread:not(.active, .draft) [data-actions],
   .thread:not(.active) header button,
   .read-only .thread form {
     @apply hidden!;
@@ -78,8 +78,13 @@
     @apply size-4 rounded-full border-2 border-white bg-slate-900 shadow;
   }
 
+  /* A shadow at the end of the toolbar, until it's scrolled there. */
+  #formatting {
+    @apply max-md:bg-[linear-gradient(to_left,var(--color-slate-50)_50%,transparent),linear-gradient(to_left,var(--color-slate-300),transparent)] max-md:bg-size-[3rem_100%,0.75rem_100%] max-md:bg-right max-md:bg-no-repeat max-md:[background-attachment:local,scroll];
+  }
+
   .ql-toolbar.ql-snow {
-    @apply flex items-center gap-0.5 border-0 p-0 font-sans;
+    @apply flex items-center gap-0.5 border-0 p-0 font-sans md:flex-wrap;
   }
   .ql-toolbar.ql-snow::after {
     content: none;
@@ -112,19 +117,32 @@
   .ql-snow .ql-picker.ql-header {
     @apply w-32;
   }
+  .ql-snow .ql-picker.ql-header [data-value="blockquote"]::before {
+    content: "Quote";
+  }
+  .ql-snow .ql-picker.ql-header [data-value="code-block"]::before {
+    content: "Code block";
+  }
+  .ql-snow .ql-picker-item[data-value="blockquote"] {
+    @apply border-s-4 border-slate-300 ps-2;
+  }
+  .ql-snow .ql-picker-item[data-value="code-block"] {
+    @apply font-mono text-sm;
+  }
   .ql-snow .ql-tooltip {
     @apply z-20 rounded-lg border-slate-200 font-sans shadow-lg;
   }
 
   .ql-container.ql-snow {
-    @apply h-auto border-0 font-sans text-base;
+    /* The cursors module hides what's outside, which cuts off names and the link box. */
+    @apply h-auto overflow-visible! border-0 font-sans text-base;
   }
 
   .ql-snow .ql-editor {
-    @apply overflow-visible p-0 text-[1.0625rem] leading-relaxed text-slate-900;
+    @apply min-h-[calc(100dvh-8rem)] overflow-visible px-5 py-6 text-[1.0625rem] leading-relaxed text-slate-900 md:px-24 md:py-22 print:min-h-0 print:p-0;
   }
   .ql-snow .ql-editor.ql-blank::before {
-    @apply inset-x-0 text-slate-500 not-italic;
+    @apply inset-x-5 text-slate-500 not-italic md:inset-x-24;
   }
   .ql-snow .ql-editor > * {
     @apply mt-0 mb-2;
