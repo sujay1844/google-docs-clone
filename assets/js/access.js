@@ -4,6 +4,7 @@ import { setCommentRole } from "./comments";
 
 const formatting = document.getElementById("formatting");
 const title = document.getElementById("title");
+const openHistory = document.getElementById("open-history");
 const viewOnly = document.getElementById("view-only");
 const saveError = document.getElementById("save-error");
 const noAccess = document.getElementById("no-access");
@@ -14,6 +15,7 @@ const update = () => {
   const canEdit = ["owner", "editor"].includes(role);
   quill.enable(canEdit && saveError.hidden);
   formatting.hidden = !canEdit;
+  openHistory.hidden = !canEdit;
   title.readOnly = !canEdit;
   viewOnly.hidden = canEdit;
   viewOnly.textContent = role === "commenter" ? "Can comment" : "View only";

@@ -2,12 +2,10 @@ import { Presence } from "phoenix";
 import { channel } from "./document_socket";
 import { clientId } from "./identity";
 import { quill } from "./editor";
+import { cssColor } from "./colors";
 import { transformRange } from "./sync";
 
 const FLAG_MS = 2000;
-const HUES = [255, 25, 150, 310, 65, 200, 350, 110]; // Neighbors in the list look different
-
-const cssColor = (color) => `oklch(0.55 0.17 ${HUES[color % HUES.length]})`;
 
 const cursors = quill.getModule("cursors");
 const ranges = new Map(); // Client id -> selection, in local document positions

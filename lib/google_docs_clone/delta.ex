@@ -111,6 +111,17 @@ defmodule GoogleDocsClone.Delta do
   @spec compose(delta(), delta()) :: %{required(String.t()) => [op()]}
   def compose(a, b), do: ops(a) |> do_compose(ops(b), []) |> finish()
 
+  @doc "Compose changes that were made one after the other."
+  @spec compose_all([delta()]) :: delta()
+  def compose_all([]), do: wrap([])
+  def compose_all([delta]), do: delta
+
+  # Halves keep the deltas small for as long as possible.
+  def compose_all(deltas) do
+    {first, second} = deltas |> Enum.split(deltas |> Kernel.length() |> div(2))
+    compose(compose_all(first), compose_all(second))
+  end
+
   defp do_compose(a_ops, [%{"insert" => _} = b | rest_b], acc),
     do: do_compose(a_ops, rest_b, push(acc, b))
 

@@ -75,7 +75,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
        when is_integer(base) and base >= 0 and is_binary(op_id) do
     doc_id = document_id(socket)
 
-    case DocumentServer.apply_delta(doc_id, op_id, delta, base) do
+    case DocumentServer.apply_delta(doc_id, op_id, delta, base, author(socket)) do
       :ok ->
         {:noreply, socket}
 
@@ -204,8 +204,13 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     |> Map.merge(%{index: thread.position, comments: comments})
   end
 
-  defp comment(%{assigns: %{user: user, name: name}}, body) when is_binary(body),
-    do: %Comment{user_id: user && user.id, author: name, body: body}
+  defp author(%{assigns: %{user: user, name: name}}),
+    do: %{user_id: user && user.id, name: name}
+
+  defp comment(socket, body) when is_binary(body) do
+    %{user_id: user_id, name: name} = author(socket)
+    %Comment{user_id: user_id, author: name, body: body}
+  end
 
   defp own?(comment, %{assigns: %{user: user}}), do: user != nil and comment.user_id == user.id
 

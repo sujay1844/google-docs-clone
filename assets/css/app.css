@@ -32,6 +32,25 @@
     background-color: var(--color-amber-300);
   }
 
+  .author-name {
+    @apply flex items-center gap-1.5;
+  }
+  .author-name::before {
+    @apply size-2.5 rounded-full;
+    content: "";
+    background-color: var(--color);
+  }
+  .timeline-slider {
+    @apply h-2 appearance-none rounded-full;
+    background: var(--track, var(--color-slate-300));
+  }
+  .timeline-slider::-webkit-slider-thumb {
+    @apply size-5 appearance-none rounded-full border-2 border-white bg-slate-900 shadow;
+  }
+  .timeline-slider::-moz-range-thumb {
+    @apply size-4 rounded-full border-2 border-white bg-slate-900 shadow;
+  }
+
   .ql-toolbar.ql-snow {
     @apply flex items-center gap-0.5 border-0 p-0 font-sans;
   }

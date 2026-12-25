@@ -1,7 +1,7 @@
 defmodule GoogleDocsCloneWeb.DocumentControllerTest do
   use GoogleDocsCloneWeb.ConnCase
 
-  alias GoogleDocsClone.{Accounts, Documents, Repo, Sharing}
+  alias GoogleDocsClone.{Accounts, Documents, DocumentServer, Repo, Sharing}
 
   setup do
     ann = Accounts.save_user(%{google_id: "ann", email: "ann@example.com", name: "Ann"})
@@ -38,6 +38,32 @@ defmodule GoogleDocsCloneWeb.DocumentControllerTest do
     refute html =~ "share-form"
     refute html =~ ann.email
     assert html =~ ~s(role: "viewer")
+  end
+
+  test "only people who can edit can see and restore older versions", %{conn: conn, ann: ann} do
+    %{id: id} = Documents.create(ann)
+    insert = %{"ops" => [%{"insert" => "</script><script>alert(1)</script>"}]}
+    :ok = DocumentServer.apply_delta(id, "op-1", insert, 0, %{user_id: ann.id, name: "Ann"})
+
+    html = conn |> log_in(ann) |> get(~p"/document/#{id}/history") |> html_response(200)
+    assert html =~ "alert(1)"
+    refute html =~ "<script>alert"
+
+    for role <- ["viewer", "commenter"] do
+      :ok = Sharing.set_link_role(id, role)
+      assert conn |> get(~p"/document/#{id}/history") |> html_response(404)
+      restore = [revision: "0", name: "Bob"]
+      assert conn |> post(~p"/document/#{id}/restore", restore) |> html_response(404)
+    end
+
+    assert {:ok, %{revision: 1}} = DocumentServer.snapshot(id)
+
+    conn =
+      conn |> log_in(ann) |> post(~p"/document/#{id}/restore", revision: "0", name: "Not Ann")
+
+    assert redirected_to(conn) == ~p"/document/#{id}"
+    assert %{operations: [_, %{author: "Ann", user_id: user_id}]} = DocumentServer.history(id)
+    assert user_id == ann.id
   end
 
   defp log_in(conn, user),
