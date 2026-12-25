@@ -11,14 +11,14 @@ defmodule GoogleDocsCloneWeb.DocumentController do
   end
 
   def show(conn, %{"id" => id}) do
-    {:ok, %{title: title, content: content, revision: revision}} = DocumentServer.snapshot(id)
+    {:ok, %{title: title, delta: delta, revision: revision}} = DocumentServer.snapshot(id)
 
     conn
     |> remember(id)
     |> assign(:id, id)
     |> assign(:title, title)
     |> assign(:page_title, Documents.display_title(title))
-    |> assign(:content, Base.encode64(content))
+    |> assign(:delta, delta |> Jason.encode!() |> Base.encode64())
     |> assign(:revision, revision)
     |> render(:document)
   end

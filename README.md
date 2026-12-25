@@ -1,6 +1,6 @@
 # Google Docs Clone
 
-This project is a collaborative text editor which allows multiple users to edit text documents in real-time, with changes being synchronized across all clients.
+This project is a collaborative document editor which allows multiple people to write and format documents in real-time, with changes being synchronized across all clients. Markdown works while typing: `# ` starts a heading, `- ` a list, `[] ` a to-do list, `> ` a quote, ` ``` ` a code block, `---` a divider, and `**bold**`, `_italic_`, `~~strikethrough~~` and `` `code` `` format text.
 
 - Frontend: The frontend text editor is powered by Quill.js, a powerful, rich text editor. Used here because it provides consistent APIs for obtaining and applying deltas to the document.
 - Backend: The server-side logic is handled by Phoenix, which provides real-time communication via Channels (web-sockets). SQLite is used as a database to store operations on each document.
@@ -9,10 +9,11 @@ This project is a collaborative text editor which allows multiple users to edit 
 
 Operational Transformation (OT) is a foundational technique for maintaining consistency in collaborative text editors. It enables multiple users to simultaneously edit shared documents by ensuring that operations (e.g., insert, delete) from different users are applied in a consistent order across all instances.
 
-1. **Core Operations**: OT handles two primary operations:
+1. **Core Operations**: OT handles three primary operations:
 
    - Insert: Adds content at a specific position.
    - Delete: Removes content from a specific position.
+   - Format: Changes how content looks, such as bold text or a heading.
 
 2. **Consistency Model**: OT ensures,
 
@@ -56,7 +57,8 @@ The app works without accounts. To let people log in, which keeps their list of 
 # Tests
 
 - `mix test` runs the server tests
-- `cd e2e && npm ci && npm test` runs the browser tests in Chrome against a server on port 4000 (set `BASE_URL` to change it). Start that server with a stand-in for Google:
+- `cd assets && npm test` lets simulated people edit a document over bad connections, and checks that they all end up with the same one
+- `cd e2e && npm ci && npm test` runs the browser tests in Chrome against a server on port 4000 (set `BASE_URL` to change it). To let three browsers make random edits for longer, run `ROUNDS=50 npx playwright test convergence`. Start that server with a stand-in for Google:
 
   ```bash
   docker compose -f docker-compose.yml -f e2e/compose.yml up --build

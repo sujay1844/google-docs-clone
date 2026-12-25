@@ -1,3 +1,3 @@
 import "phoenix_html";
-import "./event_listeners";
-import "./panes";
+import "./document";
+import "./outline";

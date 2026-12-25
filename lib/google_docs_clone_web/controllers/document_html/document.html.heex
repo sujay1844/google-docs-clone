@@ -1,57 +1,152 @@
-<div id="save-error" role="alert" hidden class="p-4 bg-red-100 text-red-900">
-  Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
-</div>
+<div class="sticky top-0 z-10 border-b border-slate-200 bg-slate-50">
+  <div id="save-error" role="alert" hidden class="bg-red-100 p-4 text-red-900">
+    Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
+  </div>
 
-<header class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4">
-  <a href={~p"/"} class="text-sm text-slate-600 hover:underline">All documents</a>
-  <input
-    id="title"
-    value={@title}
-    placeholder={Documents.display_title("")}
-    aria-label="Document title"
-    maxlength="200"
-    autocomplete="off"
-    class="min-w-40 flex-1 rounded-md px-2 py-1 text-lg font-medium placeholder:text-slate-500 hover:bg-slate-100"
-  />
-  <ul id="people" aria-label="People in this document" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-  </ul>
-</header>
-
-<div class="group">
-  <fieldset id="panes" class="sticky top-0 z-10 bg-white px-4 py-2 md:hidden">
-    <legend class="sr-only">Show</legend>
-    <div class="grid grid-cols-2 rounded-lg bg-slate-200 p-1 text-center font-medium">
-      <label
-        :for={{pane, label} <- [{"edit", "Edit"}, {"preview", "Preview"}]}
-        class="relative cursor-pointer rounded-md py-2 has-checked:bg-white has-checked:shadow-sm has-focus-visible:outline-2"
-      >
-        <input
-          type="radio"
-          name="pane"
-          id={"show-#{pane}"}
-          value={pane}
-          checked={pane == "edit"}
-          class="sr-only"
-        />
-        {label}
-      </label>
+  <header class="flex items-center gap-3 px-3 pt-2 md:px-4">
+    <a
+      href={~p"/"}
+      aria-label="All documents"
+      title="All documents"
+      class="grid size-10 shrink-0 place-items-center rounded-lg text-blue-600 hover:bg-slate-200"
+    >
+      <svg viewBox="0 0 24 24" fill="currentColor" class="size-7" aria-hidden="true">
+        <path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 1.5V9h5.5L13 3.5ZM8 12v1.5h8V12H8Zm0 4v1.5h6V16H8Z" />
+      </svg>
+    </a>
+    <div class="flex min-w-0 flex-1 flex-col items-start md:flex-row md:items-baseline md:gap-2">
+      <input
+        id="title"
+        value={@title}
+        placeholder={Documents.display_title("")}
+        aria-label="Document title"
+        maxlength="200"
+        autocomplete="off"
+        class="field-sizing-content max-w-full min-w-40 truncate rounded px-1.5 py-0.5 text-lg font-medium placeholder:text-slate-500 hover:bg-white focus:bg-white"
+      />
+      <span id="status" role="status" class="px-1.5 text-sm text-slate-600"></span>
     </div>
-  </fieldset>
+    <ul id="people" aria-label="People in this document" class="flex shrink-0 -space-x-1.5"></ul>
+  </header>
 
-  <div class="p-4 max-md:pt-2 w-full gap-1 min-h-screen grid md:grid-cols-2">
-    <div class="min-w-0 max-md:group-has-[#show-preview:checked]:hidden">
-      <div id="editor" class="p-1 md:p-6 bg-slate-100" />
+  <div class="overflow-x-auto px-3 py-1.5 md:overflow-visible md:px-4">
+    <div id="toolbar" role="toolbar" aria-label="Formatting">
+      <span class="ql-formats">
+        <button class="ql-undo" type="button" aria-label="Undo" title="Undo">
+          <.icon path="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+        </button>
+        <button class="ql-redo" type="button" aria-label="Redo" title="Redo">
+          <.icon path="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
+        </button>
+      </span>
+      <span class="ql-formats">
+        <select class="ql-header" aria-label="Text style">
+          <option selected></option>
+          <option :for={level <- 1..4} value={level}></option>
+        </select>
+      </span>
+      <span class="ql-formats">
+        <button
+          :for={{format, label} <- inline_formats()}
+          class={"ql-#{format}"}
+          type="button"
+          aria-label={label}
+          title={label}
+        ></button>
+        <select class="ql-color" aria-label="Text color"></select>
+        <select class="ql-background" aria-label="Highlight color"></select>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-link" type="button" aria-label="Link" title="Link"></button>
+        <button class="ql-table" type="button" aria-label="Table" title="Table"></button>
+        <button class="ql-divider" type="button" aria-label="Divider" title="Divider">
+          <.icon path="M4 12h16" />
+        </button>
+      </span>
+      <span class="ql-formats">
+        <button
+          :for={
+            {list, label} <- [
+              {"check", "To-do list"},
+              {"bullet", "Bulleted list"},
+              {"ordered", "Numbered list"}
+            ]
+          }
+          class="ql-list"
+          value={list}
+          type="button"
+          aria-label={label}
+          title={label}
+        ></button>
+        <button
+          class="ql-indent"
+          value="-1"
+          type="button"
+          aria-label="Indent less"
+          title="Indent less"
+        ></button>
+        <button
+          class="ql-indent"
+          value="+1"
+          type="button"
+          aria-label="Indent more"
+          title="Indent more"
+        ></button>
+        <select class="ql-align" aria-label="Alignment"></select>
+      </span>
+      <span class="ql-formats">
+        <button class="ql-blockquote" type="button" aria-label="Quote" title="Quote"></button>
+        <button class="ql-code-block" type="button" aria-label="Code block" title="Code block"></button>
+        <button
+          class="ql-clean"
+          type="button"
+          aria-label="Clear formatting"
+          title="Clear formatting"
+        ></button>
+      </span>
     </div>
-    <div
-      id="preview"
-      class="prose min-w-0 p-1 md:p-6 w-full wrap-break-word max-md:prose-table:block max-md:prose-table:overflow-x-auto max-md:group-has-[#show-edit:checked]:hidden"
-    />
+  </div>
+
+  <div
+    id="table-tools"
+    role="toolbar"
+    aria-label="Table"
+    hidden
+    class="absolute inset-x-0 top-full flex gap-1 overflow-x-auto border-y border-slate-200 bg-slate-50 px-3 py-1.5 text-sm [&[hidden]]:hidden md:px-4"
+  >
+    <button
+      :for={{action, label} <- table_actions()}
+      type="button"
+      value={action}
+      class="shrink-0 rounded-md px-2 py-1 hover:bg-slate-200"
+    >
+      {label}
+    </button>
   </div>
 </div>
+
+<div class="grid grid-cols-[minmax(0,51rem)] justify-center md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)_13rem]">
+  <nav
+    id="outline"
+    aria-label="Outline"
+    class="sticky top-32 hidden h-fit text-sm text-slate-700 lg:block"
+  >
+    <h2 class="px-2 pb-1 font-medium">Outline</h2>
+    <p class="px-2 text-slate-600">Headings you add will show up here.</p>
+    <ul class="max-h-[70vh] overflow-y-auto"></ul>
+  </nav>
+  <main class="min-w-0 max-w-[51rem]">
+    <div class="min-h-[calc(100dvh-8rem)] bg-white px-5 py-6 md:min-h-[66rem] md:rounded-sm md:px-[6rem] md:py-[5.5rem] md:shadow-md">
+      <div id="editor"></div>
+    </div>
+    <p id="word-count" class="px-5 py-3 text-right text-sm text-slate-600 md:px-0"></p>
+  </main>
+</div>
+
 <script>
   window.props = {
     document_id: "<%= @id %>",
-    document_content: "<%= @content %>",
+    delta: "<%= @delta %>",
     revision: <%= @revision %>,
   };
 </script>

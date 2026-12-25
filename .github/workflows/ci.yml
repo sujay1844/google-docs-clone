@@ -28,6 +28,13 @@ jobs:
       - run: mix deps.get
       - run: mix deps.unlock --check-unused
       - run: mix compile --warnings-as-errors
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: assets
+      - run: npm test
+        working-directory: assets
       - run: mix test
 
   audit:

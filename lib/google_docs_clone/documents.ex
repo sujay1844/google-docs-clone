@@ -1,6 +1,5 @@
 defmodule GoogleDocsClone.Documents do
   use Ecto.Schema
-  import Ecto.Changeset
   import Ecto.Query
 
   alias GoogleDocsClone.Repo
@@ -10,16 +9,16 @@ defmodule GoogleDocsClone.Documents do
 
   schema "documents" do
     field :title, :string, default: ""
+    # Rich text as a JSON delta. Empty for documents from before rich text, until they're opened.
+    field :delta, :string
+    # The text of the document, or Markdown for documents from before rich text.
     field :content, :string, default: ""
     field :revision, :integer, default: 0
+    # Where the document's history starts. The operations after `base_revision` lead to `delta`.
+    field :base, :string
+    field :base_revision, :integer, default: 0
 
     timestamps(type: :utc_datetime)
-  end
-
-  def changeset(document, params \\ %{}) do
-    document
-    |> cast(params, [:content, :revision])
-    |> validate_required([:content, :revision])
   end
 
   @doc "The documents with these ids, in the same order and without their content."
