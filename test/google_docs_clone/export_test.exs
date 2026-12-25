@@ -109,7 +109,7 @@ defmodule GoogleDocsClone.ExportTest do
     assert html =~ ~s(<ul class="to-do"><li><input type="checkbox" disabled> Open</li>)
     assert html =~ "&lt;b&gt;#world&lt;/b&gt;"
     assert html =~ "<tr><td>Name</td><td>Amount</td></tr>"
-    assert html =~ ~s(<img src="https://example.com/cat.png" alt="A cat">)
+    assert html =~ ~s(<img loading="lazy" src="https://example.com/cat.png" alt="A cat">)
   end
 
   test "text in a document can't become HTML" do
@@ -124,7 +124,7 @@ defmodule GoogleDocsClone.ExportTest do
       ])
 
     refute html(delta) =~ "<script>"
-    refute IO.iodata_to_binary(Export.HTML.file(evil, delta)) =~ "<script>"
+    refute IO.iodata_to_binary(Export.HTML.file(evil, delta, %{})) =~ "<script>"
     refute delta |> Export.HTML.render(links: false) |> IO.iodata_to_binary() =~ "<a "
   end
 
@@ -143,6 +143,36 @@ defmodule GoogleDocsClone.ExportTest do
     assert document =~ "here &amp; &lt;there&gt;</w:t>"
     for text <- ~w(bold Deeper Tea), do: assert(document =~ text)
     assert files["word/_rels/document.xml.rels"] =~ "https://example.com/a?b=1"
+  end
+
+  test "files have the uploaded pictures in them" do
+    delta =
+      document([
+        {%{"image" => "/images/a"}, %{"alt" => "A \"cat\"", "width" => "300"}},
+        %{"image" => "/images/a"},
+        %{"image" => "/images/b"},
+        "\n"
+      ])
+
+    image = %{content_type: "image/png", width: 1200, height: 800, data: "PNG"}
+    images = %{"/images/a" => image, "/images/b" => %{image | content_type: "image/webp"}}
+    file = &(Export.file("a", delta, &1, images).content |> IO.iodata_to_binary())
+
+    assert file.("html") =~
+             ~s(src="data:image/png;base64,UE5H" alt="A &quot;cat&quot;" width="300")
+
+    assert file.("markdown") =~ ~r"^!\[A \"cat\"\]\(http.+/images/a\)"
+
+    {:ok, files} = :zip.unzip(file.("word"), [:memory])
+    files = Map.new(files, fn {name, content} -> {to_string(name), content} end)
+    assert files["word/media/picture1.png"] == "PNG"
+    refute is_map_key(files, "word/media/picture2.webp")
+    document = files["word/document.xml"]
+    document |> :binary.bin_to_list() |> :xmerl_scan.string(quiet: true)
+    assert document =~ ~s(cx="2857500" cy="1905000")
+    # As wide as the page
+    assert document =~ ~s(cx="5715000" cy="3810000")
+    assert document =~ "<w:hyperlink"
   end
 
   test "an empty or unnamed document can be exported too" do

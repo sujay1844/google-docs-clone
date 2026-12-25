@@ -84,6 +84,7 @@
       </span>
       <span class="ql-formats">
         <button class="ql-link" type="button" aria-label="Link" title="Link"></button>
+        <button class="ql-image" type="button" aria-label="Picture" title="Picture"></button>
         <button class="ql-table" type="button" aria-label="Table" title="Table"></button>
         <button class="ql-divider" type="button" aria-label="Divider" title="Divider">
           <.icon path="M4 12h16" />
@@ -149,7 +150,35 @@
       {label}
     </button>
   </div>
+
+  <div
+    id="image-tools"
+    role="toolbar"
+    aria-label="Picture"
+    hidden
+    class="absolute inset-x-0 top-full flex gap-1 overflow-x-auto border-y border-slate-200 bg-slate-50 px-3 py-1.5 text-sm [&[hidden]]:hidden md:px-4"
+  >
+    <button
+      :for={{width, label} <- [{"200", "Small"}, {"400", "Medium"}, {"", "Full size"}]}
+      type="button"
+      data-width={width}
+      class="shrink-0 rounded-md px-2 py-1 hover:bg-slate-200 aria-pressed:bg-blue-100"
+    >
+      {label}
+    </button>
+    <button id="image-alt" type="button" class="shrink-0 rounded-md px-2 py-1 hover:bg-slate-200">
+      Description
+    </button>
+  </div>
 </div>
+
+<p
+  id="image-message"
+  role="status"
+  hidden
+  class="fixed inset-x-0 bottom-6 z-30 mx-auto w-fit max-w-[90vw] rounded-lg bg-slate-900 px-4 py-2.5 text-white shadow-lg"
+>
+</p>
 
 <div class="grid grid-cols-[minmax(0,51rem)] justify-center print:block md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)] xl:grid-cols-[13rem_minmax(0,51rem)_18rem]">
   <nav

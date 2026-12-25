@@ -2,7 +2,17 @@ defmodule GoogleDocsClone.Documents do
   use Ecto.Schema
   import Ecto.Query
 
-  alias GoogleDocsClone.{Delta, DocumentServer, Export, Markdown, Operations, Repo, Sharing}
+  alias GoogleDocsClone.{
+    Delta,
+    DocumentServer,
+    Export,
+    Image,
+    Markdown,
+    Operations,
+    Repo,
+    Sharing
+  }
+
   alias GoogleDocsCloneWeb.Endpoint
 
   @primary_key {:id, :string, autogenerate: false}
@@ -72,6 +82,7 @@ defmodule GoogleDocsClone.Documents do
       DocumentServer.stop(id)
 
       Repo.transaction(fn ->
+        Image.delete_with_document(id)
         Repo.delete_all(from o in Operations, where: o.document_id == ^id)
         Repo.delete_all(trashed)
       end)

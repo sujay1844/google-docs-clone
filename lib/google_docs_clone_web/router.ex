@@ -12,6 +12,10 @@ defmodule GoogleDocsCloneWeb.Router do
     plug :fetch_current_user
   end
 
+  pipeline :images do
+    plug :put_secure_browser_headers
+  end
+
   pipeline :api do
     plug :accepts, ["json"]
   end
@@ -33,6 +37,12 @@ defmodule GoogleDocsCloneWeb.Router do
     post "/invite", UserController, :accept_invite
   end
 
+  scope "/images", GoogleDocsCloneWeb do
+    pipe_through :images
+
+    get "/:id", ImageController, :show
+  end
+
   scope "/document", GoogleDocsCloneWeb do
     pipe_through :browser
 
@@ -40,6 +50,7 @@ defmodule GoogleDocsCloneWeb.Router do
     get "/:id", DocumentController, :show
     get "/:id/history", DocumentController, :history
     post "/:id/restore", DocumentController, :restore
+    post "/:id/images", ImageController, :create
     get "/:id/export/:format", DocumentController, :export
     post "/:id/trash", DocumentController, :trash
     delete "/:id/trash", DocumentController, :restore_from_trash

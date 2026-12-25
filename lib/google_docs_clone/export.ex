@@ -26,13 +26,28 @@ defmodule GoogleDocsClone.Export do
       {".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Word}
   }
 
-  @doc "The name, content type and content of a file with this document, or nil for unknown formats."
-  @spec file(String.t(), Delta.delta(), String.t()) ::
+  @doc """
+  The name, content type and content of a file with this document, or nil for unknown
+  formats. `images` are the uploaded pictures in it, by their path.
+  """
+  @spec file(String.t(), Delta.delta(), String.t(), %{String.t() => struct()}) ::
           %{name: String.t(), type: String.t(), content: iodata()} | nil
-  def file(title, delta, format) do
+  def file(title, delta, format, images \\ %{}) do
     with {extension, type, module} <- @types[format] do
-      %{name: file_name(title) <> extension, type: type, content: module.file(title, delta)}
+      content = module.file(title, delta, images)
+      %{name: file_name(title) <> extension, type: type, content: content}
     end
+  end
+
+  @doc "Changes the address of every picture in a document."
+  def map_images(delta, change) do
+    delta
+    |> Delta.ops()
+    |> Enum.map(fn
+      %{"insert" => %{"image" => url}} = op -> %{op | "insert" => %{"image" => change.(url)}}
+      op -> op
+    end)
+    |> Delta.wrap()
   end
 
   defp file_name(title) do

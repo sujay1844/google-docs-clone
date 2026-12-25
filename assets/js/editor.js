@@ -1,5 +1,6 @@
 import Delta from "quill-delta";
 import { FORMATS, clean } from "./formats";
+import { IMAGE_TYPES, insertImages, startImageTools } from "./images";
 import Quill from "./quill";
 import { blockShortcuts } from "./shortcuts";
 
@@ -34,7 +35,7 @@ const quill = new Quill("#editor", {
     history: { userOnly: true },
     keyboard: { bindings: blockShortcuts },
     clipboard: { matchers: [[Node.ELEMENT_NODE, (_node, delta) => clean(delta)]] },
-    uploader: { mimetypes: [] },
+    uploader: { mimetypes: IMAGE_TYPES, handler: insertImages },
     table: true,
     cursors: { selectionChangeSource: null },
   },
@@ -54,5 +55,7 @@ quill.on("editor-change", () => {
   const range = quill.getSelection();
   tableTools.hidden = !range || !quill.getFormat(range).table;
 });
+
+startImageTools(quill);
 
 export { quill };

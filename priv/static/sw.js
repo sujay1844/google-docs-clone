@@ -1,7 +1,7 @@
 // Keeps pages for when there's no connection. With one, pages always come from the
 // server. Documents themselves are kept by storage.js.
 const CACHE = "pages";
-const MAX_ENTRIES = 200;
+const MAX_ENTRIES = 400;
 const SLOW_MS = 5000;
 
 const canKeep = ({ method, url }) => {
@@ -10,7 +10,7 @@ const canKeep = ({ method, url }) => {
     method === "GET" &&
     origin === location.origin &&
     search === "" &&
-    (pathname === "/" || /^\/document\/[^/]+$/.test(pathname) || pathname.startsWith("/assets/"))
+    (pathname === "/" || /^\/document\/[^/]+$/.test(pathname) || /^\/(assets|images)\//.test(pathname))
   );
 };
 

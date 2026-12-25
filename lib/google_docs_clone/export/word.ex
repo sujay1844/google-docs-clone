@@ -8,6 +8,7 @@ defmodule GoogleDocsClone.Export.Word do
 
   @word "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
   @relations "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+  @drawing "http://schemas.openxmlformats.org/drawingml/2006"
   @package "http://schemas.openxmlformats.org/package/2006"
   @content_type "application/vnd.openxmlformats-officedocument.wordprocessingml"
   @xml ~s(<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n)
@@ -18,16 +19,32 @@ defmodule GoogleDocsClone.Export.Word do
   @bullets %{"bullet" => 1, "unchecked" => 2, "checked" => 3}
   @first_ordered 4
 
-  def file(title, delta) do
+  # Word can't show WebP pictures.
+  @extensions %{"image/png" => "png", "image/jpeg" => "jpeg", "image/gif" => "gif"}
+  # Between the margins of the page, in pixels
+  @max_width 600
+  # Word measures pictures in these.
+  @units_per_pixel 9525
+
+  def file(title, delta, images) do
     {blocks, ordered_lists} = delta |> Export.blocks() |> number_lists()
-    links = links(blocks)
+    images = Map.filter(images, fn {_, image} -> is_map_key(@extensions, image.content_type) end)
+    # Pictures that can't be in the file become links.
+    links = blocks |> links() |> Map.drop(Map.keys(images))
+
+    pictures =
+      for {{url, image}, index} <- Enum.with_index(images, 1),
+          into: %{},
+          do: {url, {image, index}}
+
+    targets = %{links: links, pictures: pictures}
 
     files = [
       {"[Content_Types].xml", content_types()},
       {"_rels/.rels", package_relations()},
       {"docProps/core.xml", core(title)},
-      {"word/document.xml", document(blocks, links)},
-      {"word/_rels/document.xml.rels", document_relations(links)},
+      {"word/document.xml", document(blocks, targets)},
+      {"word/_rels/document.xml.rels", document_relations(targets)},
       {"word/styles.xml", styles()},
       {"word/numbering.xml", numbering(ordered_lists)}
     ]
@@ -36,7 +53,11 @@ defmodule GoogleDocsClone.Export.Word do
       for {name, xml} <- files,
           do: {String.to_charlist(name), IO.iodata_to_binary([@xml, xml])}
 
-    {:ok, {_name, archive}} = :zip.create(~c"document.docx", files, [:memory])
+    media =
+      for {_url, {image, _} = picture} <- pictures,
+          do: {~c"word/#{media_name(picture)}", image.data}
+
+    {:ok, {_name, archive}} = :zip.create(~c"document.docx", files ++ media, [:memory])
     archive
   end
 
@@ -154,16 +175,40 @@ defmodule GoogleDocsClone.Export.Word do
     ["<w:p>", properties("w:pPr", properties), Enum.map(line.runs, &run(&1, links)), "</w:p>"]
   end
 
-  # The file doesn't contain images, but links to them.
-  defp run({%{"image" => url}, format}, links),
-    do: link(url, text(format["alt"] || "Image", %{"link" => url}), links)
+  defp run({%{"image" => url}, format}, targets) do
+    case targets.pictures do
+      %{^url => picture} -> picture(picture, format)
+      _ -> link(url, text(format["alt"] || "Picture", %{"link" => url}), targets)
+    end
+  end
 
   defp run({%{"divider" => _}, _format}, _links), do: []
   defp run({text, %{"link" => url} = format}, links), do: link(url, text(text, format), links)
   defp run({text, format}, _links), do: text(text, format)
 
-  defp link(url, run, links),
-    do: [~s(<w:hyperlink r:id="#{links[url]}">), run, "</w:hyperlink>"]
+  defp link(url, run, targets),
+    do: [~s(<w:hyperlink r:id="#{targets.links[url]}">), run, "</w:hyperlink>"]
+
+  defp picture({image, index}, format) do
+    width = if format["width"], do: String.to_integer(format["width"]), else: image.width
+    width = min(width, @max_width)
+
+    size =
+      ~s(cx="#{width * @units_per_pixel}" cy="#{round(width * image.height / image.width * @units_per_pixel)}")
+
+    [
+      ~s(<w:r><w:drawing><wp:inline xmlns:wp="#{@drawing}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">),
+      ~s(<wp:extent #{size}/><wp:docPr id="#{index}" name="Picture #{index}" descr="),
+      escape(format["alt"] || ""),
+      ~s("/><a:graphic xmlns:a="#{@drawing}/main"><a:graphicData uri="#{@drawing}/picture"><pic:pic xmlns:pic="#{@drawing}/picture">),
+      ~s(<pic:nvPicPr><pic:cNvPr id="#{index}" name="Picture #{index}"/><pic:cNvPicPr/></pic:nvPicPr>),
+      ~s(<pic:blipFill><a:blip r:embed="picture#{index}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>),
+      ~s(<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext #{size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>),
+      "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+    ]
+  end
+
+  defp media_name({image, index}), do: "media/picture#{index}.#{@extensions[image.content_type]}"
 
   defp text(text, format) do
     properties = [
@@ -214,6 +259,10 @@ defmodule GoogleDocsClone.Export.Word do
       ~s(<Types xmlns="#{@package}/content-types">),
       ~s(<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>),
       ~s(<Default Extension="xml" ContentType="application/xml"/>),
+      for(
+        {type, extension} <- @extensions,
+        do: ~s(<Default Extension="#{extension}" ContentType="#{type}"/>)
+      ),
       ~s(<Override PartName="/word/document.xml" ContentType="#{@content_type}.document.main+xml"/>),
       ~s(<Override PartName="/word/styles.xml" ContentType="#{@content_type}.styles+xml"/>),
       ~s(<Override PartName="/word/numbering.xml" ContentType="#{@content_type}.numbering+xml"/>),
@@ -229,10 +278,13 @@ defmodule GoogleDocsClone.Export.Word do
     ])
   end
 
-  defp document_relations(links) do
+  defp document_relations(%{links: links, pictures: pictures}) do
     relationships([
       ~s(<Relationship Id="styles" Type="#{@relations}/styles" Target="styles.xml"/>),
       ~s(<Relationship Id="numbering" Type="#{@relations}/numbering" Target="numbering.xml"/>),
+      for {_url, {_, index} = picture} <- pictures do
+        ~s(<Relationship Id="picture#{index}" Type="#{@relations}/image" Target="#{media_name(picture)}"/>)
+      end,
       for {url, id} <- links do
         [
           ~s(<Relationship Id="#{id}" Type="#{@relations}/hyperlink" Target="),
