@@ -1,7 +1,7 @@
 import { actions } from "./actions.js";
 import { rectOf, store, ui, watchUi } from "./canvas.js";
 import { h, icon } from "./dom.js";
-import { canHave, instancesOf, nameOf, setAll } from "./edits.js";
+import { canHave, differences, instancesOf, nameOf, setAll } from "./edits.js";
 import { choice, color, number, select, slider, text, toggle } from "./fields.js";
 import { height, width } from "./geometry.js";
 import { choosePicture } from "./pictures.js";
@@ -93,6 +93,10 @@ const toLink = (value) => {
 const linkKind = (link) => (!link ? "none" : link.startsWith("page:") ? link : "website");
 const pageOptions = () => store.tree.roots.filter(isPage).map((page) => [`page:${page.id}`, `Page: ${nameOf(page)}`]);
 
+// For what's selected now, whatever is by the time that the picture is uploaded
+const usePicture = (ids) =>
+  choosePicture(([{ url }]) => store.commit(setAll(ids.map((id) => store.node(id)).filter(Boolean), { image: url })));
+
 let wantsAddress = null; // Ids of layers that get a website as link, but don't have it yet
 const wantsWebsite = (nodes) => wantsAddress === nodes.map(({ id }) => id).join();
 
@@ -131,7 +135,7 @@ const SECTIONS = [
     { field: color({ label: "Text color", key: "color", fallback: TEXT.color }) },
   ] },
   { title: "Picture", fits: isType("image"), fields: [
-    { field: (nodesOf) => ({ element: h("button", { type: "button", className: "panel-button", onClick: () => choosePicture(([{ url }]) => store.commit(setAll(nodesOf(), { image: url }))) }, "Use another picture"), update: () => {} }) },
+    { field: (nodesOf) => ({ element: h("button", { type: "button", className: "panel-button", onClick: () => usePicture(nodesOf().map(({ id }) => id)) }, "Use another picture"), update: () => {} }) },
     { field: text({ label: "Description", placeholder: "For people who can't see it", read: ({ layer }) => layer.alt ?? "", values: (value) => ({ alt: value.toWellFormed() || null }) }) },
     { fits: (node) => canHave(node, "fit"), field: choice({ label: "Show", ...plain("fit", "cover"), options: [["cover", "Fill"], ["contain", "Whole picture"]] }) },
   ] },
@@ -204,7 +208,7 @@ const heading = (nodes) => {
     items.push(h("div", { className: "flex gap-1" }, button("Spread across", () => actions.distribute("x")), button("Spread down", () => actions.distribute("y"))));
 
   if (isOne && node.of && !node.instance) {
-    const isChanged = Object.keys(store.design[node.id] ?? {}).some((key) => key.startsWith("over:"));
+    const isChanged = differences(store.design[node.id] ?? {}).length > 0;
     items.push(
       h("p", { className: "text-slate-600" }, node.layer.isMissing ? "The part that this showed is gone." : "This is a copy of a part. It changes when the part does, except for what you change here."),
       h("div", { className: "flex flex-wrap gap-1" },
@@ -237,7 +241,7 @@ const signature = (nodes) => {
   );
   const about = nodes.map((node) => [node.id, nameOf(node), node.of, node.layer.part, node.layer.isMissing, Boolean(node.parent)]);
   const counts = nodes.length === 1 && nodes[0].layer.part ? instancesOf(store.tree, nodes[0].id).length : 0;
-  const isChanged = nodes.length === 1 && Object.keys(store.design[nodes[0].id] ?? {}).some((key) => key.startsWith("over:"));
+  const isChanged = nodes.length === 1 && Boolean(nodes[0].of) && differences(store.design[nodes[0].id] ?? {}).length > 0;
   return JSON.stringify([visible, about, counts, isChanged, ui.canEdit]);
 };
 
@@ -276,7 +280,7 @@ const render = ({ focus } = {}) => {
 const showUsedColors = () => {
   const colors = new Map();
   Object.values(store.design).forEach((layer) =>
-    ["fill", "gradient", "color", "border"].forEach((key) => layer[key] && colors.set(layer[key].slice(0, 7), (colors.get(layer[key].slice(0, 7)) ?? 0) + 1)),
+    ["fill", "gradient", "color", "border"].forEach((key) => layer[key]?.startsWith("#") && colors.set(layer[key].slice(0, 7), (colors.get(layer[key].slice(0, 7)) ?? 0) + 1)),
   );
   const most = [...colors].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([value]) => value);
   usedColors.replaceChildren(...most.map((value) => h("option", { value })));

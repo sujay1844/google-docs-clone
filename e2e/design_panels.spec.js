@@ -338,3 +338,76 @@ test("nothing can be put in a copy of a part", async ({ page }) => {
   await drag(page, [700, 350], [250, 250]);
   expect((await layers(page)).i.parent).toBe("page");
 });
+
+test("a copy can lose what its part has, and get it back", async ({ page }) => {
+  await add(page, {
+    p: { type: "frame", parent: "page", part: true, name: "Tag", fill: "#ff0000", radius: 20, layout: "row", sw: "hug", padX: 10, x: 100, y: 100, h: 60 },
+    l: { type: "text", parent: "p", text: "Hello", size: 32, sw: "hug" },
+    c: { type: "instance", parent: "page", of: "p", x: 100, y: 300 },
+  });
+  await clickAt(page, 110, 310);
+  expect(await selection(page)).toEqual(["c"]);
+  await setting(page, "Round corners").fill("0");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Remove fill" }).click();
+  await setting(page, "W").fill("400");
+  await page.keyboard.press("Enter");
+  const look = (id) => page.locator(`#world [data-id=${id}]`).evaluate((element) => {
+    const { borderRadius, backgroundColor } = getComputedStyle(element);
+    return [element.offsetWidth, borderRadius, backgroundColor];
+  });
+  expect(await look("c")).toEqual([400, "0px", "rgba(0, 0, 0, 0)"]);
+  expect((await look("p")).slice(1)).toEqual(["20px", "rgb(255, 0, 0)"]);
+  await saved(page);
+  await page.reload();
+  await page.waitForFunction(() => window.design);
+  expect(await look("c")).toEqual([400, "0px", "rgba(0, 0, 0, 0)"]);
+  await clickAt(page, 110, 310);
+  await page.getByRole("button", { name: "Undo what's different" }).click();
+  expect(await look("c")).toEqual([400, "20px", "rgb(255, 0, 0)"]);
+});
+
+test("taking a part apart isn't possible, so its copies stay whole", async ({ page }) => {
+  await add(page, {
+    p: { type: "frame", parent: "page", part: true, fill: "#ff0000", x: 100, y: 100, w: 200, h: 100 },
+    l: { type: "text", parent: "p", text: "Hello" },
+    c: { type: "instance", parent: "page", of: "p", x: 100, y: 300 },
+  });
+  await clickAt(page, 280, 180);
+  const before = await layers(page);
+  await page.keyboard.press("ControlOrMeta+Shift+g");
+  expect(await layers(page)).toEqual(before);
+});
+
+test("hidden layers can be grouped, lined up and copied like others", async ({ page }) => {
+  await add(page, { a: RECT, b: { ...RECT, x: 400, y: 300, hidden: true } });
+  const selectBoth = () => page.evaluate(() => window.design.store.select(["a", "b"]));
+  await selectBoth();
+  await page.getByRole("button", { name: "Align top" }).click();
+  expect((await layers(page)).b.y).toBe(100);
+  await page.locator("#stage").focus().catch(() => {});
+  await selectBoth();
+  await page.keyboard.press("ControlOrMeta+g");
+  const [group] = await selection(page);
+  const all = await layers(page);
+  expect(all[group]).toMatchObject({ x: 100, y: 100, w: 500, h: 100 });
+  expect(all.b).toMatchObject({ parent: group, x: 300, y: 0 });
+});
+
+test("an upload is for the picture that was selected when it started", async ({ page }) => {
+  await add(page, { a: { ...RECT, type: "image", image: "/images/one" }, b: { ...RECT, type: "image", image: "/images/two", y: 300 } });
+  await clickAt(page, 150, 150);
+  let go;
+  const wait = new Promise((resolve) => (go = resolve));
+  await page.route(/\/images$/, async (route) => {
+    await wait;
+    await route.continue();
+  });
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Use another picture" }).click();
+  await (await chooser).setFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(PIXEL, "base64") });
+  await clickAt(page, 150, 350);
+  go();
+  await expect.poll(async () => (await layers(page)).a.image).not.toBe("/images/one");
+  expect((await layers(page)).b.image).toBe("/images/two");
+});

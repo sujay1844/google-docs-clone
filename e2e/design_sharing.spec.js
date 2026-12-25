@@ -1,7 +1,7 @@
 const { expect, test } = require("@playwright/test");
 const { randomUUID } = require("crypto");
 const { logIn, saved } = require("./helpers");
-const { add, clickAt, drag, layers, newDesign, openDesign, selection } = require("./design_helpers");
+const { add, clickAt, doubleClickAt, drag, layers, newDesign, openDesign, selection } = require("./design_helpers");
 
 let ann, path;
 test.beforeEach(async ({ browser }) => {
@@ -61,6 +61,24 @@ test("access can change while someone has the design open", async ({ browser }) 
   await setLink("");
   await expect(guest.locator("#no-access")).toBeVisible();
   await expect(guest.locator("#world [data-id]")).toHaveCount(0);
+});
+
+test("typing and dragging stop when someone may no longer edit", async ({ browser }) => {
+  await add(ann, { t: { type: "text", parent: "page", x: 100, y: 400, w: 500, text: "Hello", size: 32 } });
+  await saved(ann);
+  await setLink("Can edit");
+  const [typing, dragging] = [await openDesign(browser, path), await openDesign(browser, path)];
+  await doubleClickAt(typing, 120, 420);
+  await typing.keyboard.press("End");
+  await drag(dragging, [200, 200], [500, 300], { hold: true });
+  await setLink("Can view");
+  await expect(typing.getByText("View only")).toBeVisible();
+  await typing.keyboard.type("Lost");
+  await expect(typing.locator("#world .layer.text")).toHaveText("Hello");
+  await expect(dragging.getByText("View only")).toBeVisible();
+  await dragging.mouse.up();
+  expect((await layers(dragging)).a).toMatchObject({ x: 100, y: 100 });
+  await expect(dragging.locator("#save-error")).toBeHidden();
 });
 
 test("a published website is public while its design stays private", async ({ browser }) => {

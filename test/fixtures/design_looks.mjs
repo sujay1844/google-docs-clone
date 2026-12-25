@@ -2,7 +2,7 @@
 // published pages have to look the same. To write the file again:
 //   node test/fixtures/design_looks.mjs > test/fixtures/design_looks.json
 import { classesOf, layoutOf, readingOrder, styleOf } from "../../assets/js/design/style.js";
-import { buildTree } from "../../assets/js/design/tree.js";
+import { buildTree, OPTIONAL } from "../../assets/js/design/tree.js";
 import { randomFrom } from "./design_changes.mjs";
 
 const random = randomFrom(7);
@@ -28,7 +28,7 @@ const VALUES = {
 };
 
 const layer = () => {
-  const values = Object.entries(VALUES).filter(() => random() < 0.4).map(([key, value]) => [key, value()]);
+  const values = Object.entries(VALUES).filter(() => random() < 0.4).map(([key, value]) => [key, OPTIONAL.includes(key) && random() < 0.1 ? "none" : value()]);
   const type = pick(["frame", "frame", "frame", "text", "rect", "ellipse", "image", "instance", "instance"]);
   return {
     type, order: pick(["A", "B", "C"]), ...Object.fromEntries(values),

@@ -1,9 +1,8 @@
 import { actions } from "./actions.js";
-import { rectOf, setUi, store, ui, view, watchUi } from "./canvas.js";
+import { boxOf, setUi, store, ui, view, watchUi } from "./canvas.js";
 import { compose } from "./change.js";
 import { h, icon } from "./dom.js";
 import { canGoIn, canHold, canMove, highest, inTreeOrder, moveBetween, moveTo, nameOf, setValues } from "./edits.js";
-import { rect } from "./geometry.js";
 import { onRename } from "./pointer.js";
 import { isFlow, layoutOf } from "./style.js";
 import { ancestors, isInside, isPage } from "./tree.js";
@@ -199,13 +198,12 @@ const dropAt = (event, nodes) => {
 const finishDrop = (nodes, { parent, index }) => {
   const siblings = parent?.children ?? store.tree.roots;
   const at = index ?? siblings.filter((node) => !nodes.includes(node)).length;
-  // Hidden layers aren't on the canvas.
-  const boxOf = (node) => rectOf(node.id) ?? rect(0, 0, node.layer.w ?? 100, node.layer.h ?? 100);
-  const ordered = moveBetween(nodes, nodes.map(boxOf), { id: parent?.id, children: siblings }, at);
+  const boxesOf = (nodes) => nodes.map(({ id }) => boxOf(id));
+  const ordered = moveBetween(nodes, boxesOf(nodes), { id: parent?.id, children: siblings }, at);
   if (parent && isFlow(layoutOf(parent.layer))) return store.commit(ordered);
   // Without a layout, layers that come from elsewhere stay where they are on the canvas.
   const moved = nodes.filter((node) => node.parent?.id !== parent?.id);
-  const placed = moveTo(store.tree, moved, moved.map(boxOf), parent, parent && rectOf(parent.id));
+  const placed = moveTo(store.tree, moved, boxesOf(moved), parent, parent && boxOf(parent.id));
   const orders = Object.fromEntries(nodes.map(({ id }) => [id, { set: { order: ordered[id].set.order } }]));
   store.commit(compose(placed, orders));
 };

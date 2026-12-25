@@ -182,7 +182,12 @@ defmodule GoogleDocsClone.Design do
 
   @doc "All text in a design, for the search on the home page."
   def text(design) do
-    design |> Tree.nodes() |> Enum.map(&Tree.all_text/1) |> List.flatten() |> Enum.join("\n")
+    design
+    |> Tree.nodes()
+    |> Enum.map(&Tree.all_text/1)
+    |> List.flatten()
+    |> Enum.uniq()
+    |> Enum.join("\n")
   end
 
   @doc "The layers of the first page, for its picture on the home page."

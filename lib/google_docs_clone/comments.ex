@@ -42,7 +42,7 @@ defmodule GoogleDocsClone.Comments do
          layer: layer_id,
          x: x / 1,
          y: y / 1,
-         quote: layer_id && layer_name(design[layer_id]),
+         quote: layer_name(design[layer_id]),
          comments: [comment]
        })}
     end

@@ -127,6 +127,35 @@ test("a layer is deleted while someone else has it", async () => {
   expect((await layers(ann)).t.text).toBe("Typing");
 });
 
+test("a frame is deleted while someone drags something into it", async () => {
+  await add(ann, { f: { type: "frame", parent: "page", fill: "#eeeeee", x: 700, y: 300, w: 400, h: 400 } });
+  await expect.poll(async () => Boolean((await layers(bob)).f)).toBe(true);
+  await drag(ann, [150, 150], [900, 500], { hold: true });
+  await bob.evaluate(() => window.design.store.select(["f"]));
+  await bob.keyboard.press("Delete");
+  await expect.poll(async () => (await layers(ann)).f).toBeUndefined();
+  await ann.mouse.up();
+  await same();
+  expect((await layers(bob)).a).toMatchObject({ parent: "page" });
+  expect((await layers(bob)).a.x).toBeGreaterThan(700);
+});
+
+test("typing goes on when someone deletes or moves what's next to the text", async () => {
+  await doubleClickAt(ann, 120, 420);
+  await ann.keyboard.press("End");
+  await bob.evaluate(() => window.design.store.select(["a"]));
+  await bob.keyboard.press("Delete");
+  await expect.poll(async () => (await layers(ann)).a).toBeUndefined();
+  await ann.keyboard.type(" Ann");
+  await bob.evaluate(() => window.design.store.select(["b"]));
+  await bob.keyboard.press("ControlOrMeta+]");
+  await saved(bob);
+  await expect.poll(() => ann.evaluate(() => [...document.querySelectorAll("#world [data-id=page] > *")].map(({ dataset }) => dataset.id).join())).toBe("t,b");
+  await ann.keyboard.type("!");
+  await same();
+  expect((await layers(bob)).t.text).toBe("Hello Ann!");
+});
+
 test("edits from a lost connection arrive later", async () => {
   await ann.context().setOffline(true);
   await ann.evaluate(() => window.dispatchEvent(new Event("offline")));
@@ -163,6 +192,18 @@ test("many quick changes by both end up the same", async () => {
   await same();
   await bob.reload();
   await same();
+});
+
+test("a comment can be about a place where there's nothing", async () => {
+  await ann.getByRole("button", { name: "Comment", exact: true }).click();
+  await ann.mouse.click(...Object.values(await ann.locator("#stage").evaluate((stage) => {
+    const { left, bottom } = stage.getBoundingClientRect();
+    return { x: left + 12, y: bottom - 12 };
+  })));
+  await ann.locator("#comment-popover textarea").fill("More room here?");
+  await ann.locator("#comment-popover").getByRole("button", { name: "Comment" }).click();
+  await expect(bob.locator("#overlay .pin")).toHaveCount(1);
+  await expect(ann.locator("#comment-popover")).toContainText("More room here?");
 });
 
 test("comments stay with what they're about", async () => {

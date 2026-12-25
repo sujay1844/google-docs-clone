@@ -4,7 +4,13 @@ defmodule GoogleDocsClone.Design.Tree do
   parts. The browser does the same in tree.js.
   """
 
+  alias GoogleDocsClone.Delta
+  alias GoogleDocsClone.Design.Layer
+
   @max_depth 60
+  # Parts with copies of other parts in them multiply. This is what all copies together can
+  # have. A layer counts as one, and more when it has a long text.
+  @max_copied 10_000
   # What an instance doesn't get from its part
   @not_shared ~w(parent order name x y x2 y2 px py hidden locked part phone link)
   @max_preview_layers 300
@@ -12,7 +18,13 @@ defmodule GoogleDocsClone.Design.Tree do
   @doc "The layers on the canvas itself, each with those in it as `children`, in order."
   def nodes(design) do
     children = children(design)
-    for id <- roots(design, children), do: build(id, design, children, nil, 0)
+
+    {nodes, _copied} =
+      design
+      |> roots(children)
+      |> Enum.map_reduce(0, &build(&1, design, children, nil, 0, &1, &2))
+
+    nodes
   end
 
   @doc "The frames on the canvas are the pages of a website, except for the parts."
@@ -34,22 +46,32 @@ defmodule GoogleDocsClone.Design.Tree do
   def used_layers(page, design) do
     children = children(design)
 
-    [page.id]
-    |> Stream.unfold(fn
-      [] -> nil
-      [id | rest] -> {id, rest ++ [design[id]["of"] | children[id] || []]}
-    end)
-    |> Stream.filter(&is_map_key(design, &1))
-    |> Stream.take(@max_preview_layers)
-    |> Map.new(&{&1, design[&1]})
+    take([page.id], design, children, %{})
   end
 
-  # The ids of the layers in each frame, in order.
+  defp take([], _design, _children, taken), do: taken
+
+  defp take(_ids, _design, _children, taken) when map_size(taken) >= @max_preview_layers,
+    do: taken
+
+  defp take([id | rest], design, children, taken)
+       when is_map_key(taken, id) or not is_map_key(design, id),
+       do: take(rest, design, children, taken)
+
+  defp take([id | rest], design, children, taken) do
+    next = List.wrap(design[id]["of"]) ++ (children[id] || [])
+    take(rest ++ next, design, children, Map.put(taken, id, design[id]))
+  end
+
+  # The ids of the layers in each frame, in order. Someone can put a layer in a frame while
+  # someone else deletes that. Then it's on the canvas, or it would be gone.
   defp children(design) do
     design
     |> Enum.sort_by(fn {id, layer} -> {layer["order"], id} end)
-    |> Enum.group_by(fn {_, layer} -> layer["parent"] end, fn {id, _} -> id end)
-    |> Map.filter(fn {parent, _} -> parent == nil or frame?(design[parent]) end)
+    |> Enum.group_by(
+      fn {_, %{} = layer} -> if frame?(design[layer["parent"]] || %{}), do: layer["parent"] end,
+      fn {id, _} -> id end
+    )
   end
 
   defp frame?(layer), do: layer["type"] == "frame"
@@ -65,11 +87,12 @@ defmodule GoogleDocsClone.Design.Tree do
       |> Map.keys()
       |> Enum.sort()
       |> Enum.reduce({roots, reached}, fn id, {roots, reached} ->
-        loop = if not MapSet.member?(reached, id), do: loop(id, design, [])
-
-        if loop,
-          do: {roots ++ [Enum.min(loop)], reach([Enum.min(loop)], children, reached)},
-          else: {roots, reached}
+        if MapSet.member?(reached, id) do
+          {roots, reached}
+        else
+          root = id |> loop(design, []) |> Enum.min()
+          {roots ++ [root], reach([root], children, reached)}
+        end
       end)
 
     roots
@@ -83,39 +106,51 @@ defmodule GoogleDocsClone.Design.Tree do
     end)
   end
 
-  # The layers that are in each other above this one, if there are any.
-  defp loop(id, design, passed) do
-    parent = design[id]["parent"]
-
-    cond do
-      id in passed -> [id | Enum.take_while(passed, &(&1 != id))]
-      not frame?(design[parent] || %{}) -> nil
-      true -> loop(parent, design, [id | passed])
-    end
+  # The layers that are in each other above this one. It has some, or it would be on the canvas
+  # or in something that is.
+  defp loop(id, design, passed, seen \\ MapSet.new()) do
+    if MapSet.member?(seen, id),
+      do: [id | Enum.take_while(passed, &(&1 != id))],
+      else: loop(design[id]["parent"], design, [id | passed], MapSet.put(seen, id))
   end
 
   # `inside` is about the instance that this layer is shown in:
   # `{its id, path to this layer's part, what's different, parts that it's in}`
-  defp build(id, design, children, inside, depth, loop_root \\ nil) do
+  defp build(id, design, children, inside, depth, root, copied) do
     layer = design[id]
     path = path(inside, id)
     layer = own_values(layer, inside, path)
     node_id = if inside, do: elem(inside, 0) <> "/" <> path, else: id
+    copied = if inside, do: copied + cost(layer), else: copied
 
     {layer, child_ids, inside} =
       if layer["type"] == "instance",
         do: fill_in(layer, node_id, path, design, children, inside),
         else: {layer, children[id] || [], inside}
 
-    child_ids = if depth < @max_depth, do: child_ids -- [loop_root || id], else: []
+    child_ids = if depth < @max_depth, do: child_ids -- [root], else: []
 
-    %{
-      id: node_id,
-      layer: layer,
-      children:
-        Enum.map(child_ids, &build(&1, design, children, inside, depth + 1, loop_root || id))
-    }
+    {nodes, copied} =
+      Enum.flat_map_reduce(child_ids, copied, fn
+        _child, copied when inside != nil and copied >= @max_copied ->
+          {[], copied}
+
+        child, copied ->
+          {node, copied} = build(child, design, children, inside, depth + 1, root, copied)
+          {[node], copied}
+      end)
+
+    {%{id: node_id, layer: without_none(layer), children: nodes}, copied}
   end
+
+  defp cost(%{"type" => "text", "text" => text}),
+    do: 1 + div(Delta.op_length(%{"insert" => text}), 1000)
+
+  defp cost(_layer), do: 1
+
+  # A copy can go without something that its part has.
+  defp without_none(layer),
+    do: Map.reject(layer, fn {key, value} -> value == "none" and Layer.optional?(key) end)
 
   defp path({_, "", _, _}, id), do: id
   defp path({_, path, _, _}, id), do: path <> "/" <> id

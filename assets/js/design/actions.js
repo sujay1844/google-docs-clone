@@ -1,4 +1,4 @@
-import { rectOf, rectOfAll, setUi, stage, store, ui } from "./canvas.js";
+import { boxOf, rectOf, rectOfAll, setUi, stage, store, ui } from "./canvas.js";
 import { compose } from "./change.js";
 import * as edits from "./edits.js";
 import { move } from "./geometry.js";
@@ -26,7 +26,7 @@ const nudge = (x, y) => {
     return;
   }
   const change = placed
-    .map((node) => edits.setValues(node, edits.valuesAt(node.layer, move(rectOf(node.id), x, y), node.parent && rectOf(node.parent.id))))
+    .map((node) => edits.setValues(node, edits.valuesAt(node.layer, move(boxOf(node.id), x, y), node.parent && boxOf(node.parent.id))))
     .reduce(compose, {});
   store.commit(change, { group: `nudge-${placed.map(({ id }) => id)}` });
 };
@@ -38,7 +38,7 @@ const makePart = () => {
   if (nodes.length === 1 && node.layer.type === "frame" && !node.of)
     return store.commit({ [node.id]: { set: { part: true } } });
   const name = nodes.length === 1 ? edits.nameOf(node) : "Part";
-  commit(edits.group(store.tree, nodes, rectOf, { part: true, name }));
+  commit(edits.group(store.tree, nodes, boxOf, { part: true, name }));
 };
 
 const isAt = ({ x, y }, { id }) => {
@@ -59,19 +59,23 @@ const parentFor = (copies) => {
   return [...near, roots.find((node) => isAt(middleOf(stage.visible), node)), roots[0]].find(isPossible) ?? null;
 };
 
+// Only the values of a copied layer. There's nothing to fill without a layout, so then it
+// gets the size that it had.
+const layerOf = ({ dx: _, dy: __, copyOf: ___, isPage: ____, copiedWidth, copiedHeight, ...copy }, { isInFlow } = {}) => ({
+  ...copy,
+  ...(!isInFlow && copiedWidth && { sw: undefined, w: Math.round(copiedWidth) }),
+  ...(!isInFlow && copiedHeight && { sh: undefined, h: Math.round(copiedHeight) }),
+});
+
 // Adds layers in the middle of what's visible of a frame. In a layout they come after what's
 // selected, or at the end. `dx` and `dy` of a copy are from the first, and `size` is of all.
 const addCopies = (copies, size, parent = parentFor(copies)) => {
   const siblings = parent?.children ?? store.tree.roots;
-  const plain = copies.map(({ dx: _, dy: __, copyOf: ___, isPage: ____, copiedWidth, copiedHeight, ...copy }) => {
-    const loose = { ...copy, x: undefined, y: undefined, x2: undefined, y2: undefined, px: undefined, py: undefined };
-    if (parent && isFlow(layoutOf(parent.layer))) return loose;
-    // There's nothing to fill without a layout.
-    if (copiedWidth) Object.assign(loose, { sw: undefined, w: Math.round(copiedWidth) });
-    if (copiedHeight) Object.assign(loose, { sh: undefined, h: Math.round(copiedHeight) });
-    return loose;
-  });
-  if (parent && isFlow(layoutOf(parent.layer))) {
+  const isInFlow = parent && isFlow(layoutOf(parent.layer));
+  const plain = copies.map((copy) => ({
+    ...layerOf(copy, { isInFlow }), x: undefined, y: undefined, x2: undefined, y2: undefined, px: undefined, py: undefined,
+  }));
+  if (isInFlow) {
     const index = siblings.findLastIndex((node) => store.selection.includes(node.id));
     commit(edits.insertAt(store.design, plain, parent, index < 0 ? siblings.length : index + 1));
   } else {
@@ -92,7 +96,7 @@ const paste = (copies, size) => {
   const isPages = copies.every(({ type, w = 0, isPage }) => isPage && type === "frame" && w > 0);
   if (!isPages) return addCopies(copies, size, parentToPaste(copies));
   const right = Math.max(...store.tree.roots.map(({ id }) => rectOf(id)?.right ?? 0), 0);
-  const placed = copies.map(({ dx = 0, dy = 0, isPage: _, copyOf: __, ...copy }) => ({ ...copy, x: Math.round(right + 80 + dx), y: dy }));
+  const placed = copies.map((copy) => ({ ...layerOf(copy), x: Math.round(right + 80 + (copy.dx ?? 0)), y: copy.dy ?? 0 }));
   commit(edits.insertAt(store.design, placed, null, store.tree.roots.length, store.tree.roots));
   actions.reveal();
 };
@@ -120,7 +124,7 @@ export const actions = {
     const shifts = nodes.map((node, i) => {
       if (!isPlaced(node)) return {};
       const { x = 0, y = 0, px, py } = node.layer;
-      if (!node.parent) return { [ids[i]]: { set: { x: x + (node.layer.type === "frame" ? Math.round(rectOf(node.id).right - rectOf(node.id).left) + 80 : 16) } } };
+      if (!node.parent) return { [ids[i]]: { set: { x: x + (node.layer.type === "frame" ? Math.round(boxOf(node.id).right - boxOf(node.id).left) + 80 : 16) } } };
       return { [ids[i]]: { set: { x: x + (px === "end" ? -16 : 16), y: y + (py === "end" ? -16 : 16) } } };
     });
     store.commit([change, ...shifts].reduce(compose), { select: ids });
@@ -138,10 +142,10 @@ export const actions = {
     if (next) store.select([next.id]);
     actions.reveal();
   },
-  group: () => inPages().length > 0 && commit(edits.group(store.tree, inPages(), rectOf)),
+  group: () => inPages().length > 0 && commit(edits.group(store.tree, inPages(), boxOf)),
   ungroup: () => {
-    const frames = inPages().filter((node) => node.layer.type === "frame" && !node.of && node.children.length > 0);
-    if (frames.length > 0) commit(edits.ungroup(store.tree, frames, rectOf));
+    const frames = inPages().filter((node) => node.layer.type === "frame" && !node.of && !node.layer.part && node.children.length > 0);
+    if (frames.length > 0) commit(edits.ungroup(store.tree, frames, boxOf));
   },
   forward: () => store.commit(edits.restack(store.tree, own(), "forward")),
   backward: () => store.commit(edits.restack(store.tree, own(), "backward")),
@@ -150,28 +154,25 @@ export const actions = {
   nudge,
   align: (axis, side) => {
     const nodes = movable().filter(isPlaced);
-    if (nodes.length > 0) store.commit(edits.align(nodes, axis, side, rectOf));
+    if (nodes.length > 0) store.commit(edits.align(nodes, axis, side, boxOf));
   },
   distribute: (axis) => {
     const nodes = movable().filter(isPlaced);
-    if (nodes.length > 2) store.commit(edits.distribute(nodes, axis, rectOf));
+    if (nodes.length > 2) store.commit(edits.distribute(nodes, axis, boxOf));
   },
-  setLayout: (node, layout) => store.commit(edits.setLayout(node, layout, rectOf)),
+  setLayout: (node, layout) => store.commit(edits.setLayout(node, layout, boxOf)),
   pin: (nodes, axis, side) =>
-    store.commit(nodes.filter((node) => node.parent && isPlaced(node)).map((node) => edits.pin(node, axis, side, rectOf)).reduce(compose, {})),
+    store.commit(nodes.filter((node) => node.parent && isPlaced(node)).map((node) => edits.pin(node, axis, side, boxOf)).reduce(compose, {})),
   makePart,
   detach: () => {
     const nodes = own().filter((node) => node.of);
     if (nodes.length > 0) store.commit(edits.detach(store.design, nodes));
   },
-  // Makes an instance the same as its part again, except for its place.
+  // Makes an instance the same as its part again, except for its place and size.
   reset: (nodes) =>
     store.commit(
       nodes
-        .map(({ id }) => {
-          const over = Object.keys(store.design[id]).filter((key) => key.startsWith("over:"));
-          return { [id]: { set: Object.fromEntries(over.map((key) => [key, null])) } };
-        })
+        .map(({ id }) => ({ [id]: { set: Object.fromEntries(edits.differences(store.design[id]).map((key) => [key, null])) } }))
         .reduce(compose, {}),
     ),
   goToPart: (node) => {
@@ -179,7 +180,7 @@ export const actions = {
     actions.reveal();
   },
   usePart: (id) => {
-    const box = rectOf(id);
+    const box = boxOf(id);
     addCopies([edits.toCopy(store.node(id), store.tree)], { w: box.right - box.left, h: box.bottom - box.top });
   },
   addCopies,

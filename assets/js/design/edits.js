@@ -2,7 +2,7 @@ import { apply, compose } from "./change.js";
 import { height, union, width } from "./geometry.js";
 import { placeBetween, placesBetween } from "./order.js";
 import { isFlow, layoutOf, sizing } from "./style.js";
-import { ancestors, buildTree } from "./tree.js";
+import { ancestors, buildTree, NOT_SHARED, OPTIONAL } from "./tree.js";
 
 // Changes to a design, made from what people do. Nothing here changes anything itself.
 // `rectOf` gives the rectangle of a node on the canvas.
@@ -22,12 +22,17 @@ const omit = (values, keys) => Object.fromEntries(Object.entries(values).filter(
 
 export const canHave = (node, key) => !node.instance || OWN.includes(key);
 
+// In a copy of a part, a value that's removed would be the part's again.
+const without = (node, key) => {
+  if (key === "alt" && node.instance) return "";
+  return OPTIONAL.includes(key) && (node.instance || node.of) ? "none" : null;
+};
+
 // Inside an instance, layers belong to the part. Values that differ are on the instance.
 export const setValues = (node, values) => {
-  if (!node.instance) return { [node.id]: { set: values } };
-  const set = Object.entries(values)
-    .filter(([key]) => OWN.includes(key))
-    .map(([key, value]) => [`over:${node.path}:${key}`, value === null && key === "fill" ? "#00000000" : value]);
+  const own = Object.entries(values).map(([key, value]) => [key, value ?? without(node, key)]);
+  if (!node.instance) return { [node.id]: { set: Object.fromEntries(own) } };
+  const set = own.filter(([key]) => OWN.includes(key)).map(([key, value]) => [`over:${node.path}:${key}`, value]);
   return { [node.instance]: { set: Object.fromEntries(set) } };
 };
 export const setAll = (nodes, valuesFor) =>
@@ -79,12 +84,12 @@ const fixedSize = (node, box) => ({
   ...((sizing(node.layer, "y", placeOf(node.parent)) === "fill" || node.layer.py === "both") && { sh: null, h: round(height(box)) }),
 });
 
-const without = (siblings, nodes) => siblings.filter(({ id }) => !nodes.some((node) => node.id === id));
+const others = (siblings, nodes) => siblings.filter(({ id }) => !nodes.some((node) => node.id === id));
 
 // Moves layers to these rectangles in a frame without a layout, or to the canvas. They
 // come in front of the others there. With `floats`, also when they were there already.
 export const moveTo = (tree, nodes, boxes, parent, parentBox, { floats = false } = {}) => {
-  const siblings = without(parent?.children ?? tree.roots, nodes);
+  const siblings = others(parent?.children ?? tree.roots, nodes);
   const isNew = nodes.filter((node) => floats || node.parent?.id !== parent?.id);
   const orders = ordersAt(siblings, siblings.length, isNew.length);
   return composeAll(
@@ -105,8 +110,7 @@ export const moveTo = (tree, nodes, boxes, parent, parentBox, { floats = false }
 
 // Moves layers to a place between the children of a frame with a layout.
 export const moveBetween = (nodes, boxes, parent, index) => {
-  const others = without(parent.children, nodes);
-  const orders = ordersAt(others, index, nodes.length);
+  const orders = ordersAt(others(parent.children, nodes), index, nodes.length);
   return composeAll(
     nodes.map((node, i) =>
       setValues(node, {
@@ -206,6 +210,10 @@ export const remove = (design, tree, nodes) => {
     ...inInstances.map((node) => setValues(node, { hidden: true })),
   ]);
 };
+
+// What an instance has differently from its part, other than its place and size
+export const differences = (layer) =>
+  Object.keys(layer).filter((key) => !["type", "of", "w", "h", "sw", "sh", ...NOT_SHARED].includes(key));
 
 // Instances of a part, and whether showing `node` in a part would have it show itself.
 export const instancesOf = (tree, id) => [...tree.nodes.values()].filter((node) => node.of === id && !node.instance);

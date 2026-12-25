@@ -1,7 +1,7 @@
 import { actions } from "./actions.js";
 import { rectOf, stage, store, ui } from "./canvas.js";
 import { hitAt } from "./pointer.js";
-import { insertAt, setAll } from "./edits.js";
+import { canHold, insertAt, setAll } from "./edits.js";
 import { contains } from "./geometry.js";
 import { isFlow, layoutOf } from "./style.js";
 import { IMAGE_TYPES, showMessage, uploadAll } from "../upload.js";
@@ -56,7 +56,7 @@ const dropAt = (event, pictures) => {
   const hit = hitAt(event);
   if (hit?.layer.type === "image" && pictures.length === 1) return store.commit(setAll([hit], { image: pictures[0].url }), { select: [hit.id] });
   const at = stage.toCanvas(event);
-  const page = store.tree.roots.find((node) => node.layer.type === "frame" && !node.layer.hidden && contains(rectOf(node.id), at)) ?? null;
+  const page = store.tree.roots.find((node) => canHold(node) && !node.layer.hidden && contains(rectOf(node.id), at)) ?? null;
   const box = page && rectOf(page.id);
   const layers = layersOf(pictures).map(({ dx, dy, ...layer }) =>
     page && isFlow(layoutOf(page.layer))

@@ -1,4 +1,4 @@
-import { union } from "./geometry.js";
+import { rect, union } from "./geometry.js";
 import { LayerView } from "./layer_view.js";
 import { Overlay } from "./overlay.js";
 import { Stage } from "./stage.js";
@@ -37,6 +37,14 @@ export const setUi = (changes) => {
 };
 
 export const rectOf = (id) => stage.rectOf(view.elementOf(id));
+// Hidden layers aren't on the page. This is about where they would be.
+export const boxOf = (id) => {
+  const box = rectOf(id);
+  if (box) return box;
+  const { layer, parent } = store.node(id);
+  const { left, top } = parent ? boxOf(parent.id) : { left: 0, top: 0 };
+  return rect(left + (layer.x ?? 0), top + (layer.y ?? 0), layer.w ?? 100, layer.h ?? 100);
+};
 export const rectOfAll = (nodes) => {
   const rects = nodes.map(({ id }) => rectOf(id)).filter(Boolean);
   return rects.length > 0 ? union(rects) : null;

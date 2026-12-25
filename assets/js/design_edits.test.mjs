@@ -256,3 +256,41 @@ test("nothing is sent when nothing changed", () => {
   store.commit({ a: { set: { x: 1, fill: null } }, gone: { set: { x: 1 } } });
   assert.deepEqual([sent, store.undos], [[], []]);
 });
+
+test("copies of parts in parts don't grow without end", () => {
+  const design = { page: frame({}) };
+  for (let i = 0; i < 40; i++) {
+    design[`p${i}`] = frame({ part: true });
+    for (const side of ["l", "r"]) design[`${side}${i}`] = { type: "instance", order: "V", parent: `p${i}`, of: `p${i + 1}` };
+  }
+  const { nodes } = buildTree(design);
+  assert.ok(nodes.size < 10_200);
+  assert.ok(Object.keys(design).every((id) => nodes.has(id)));
+});
+
+test("a layer whose frame was deleted by someone else goes to the canvas", () => {
+  const design = { page: frame({}), a: box({ parent: "gone", x: 5 }), b: box({ parent: "a" }) };
+  assert.deepEqual(buildTree(design).roots.map(({ id }) => id), ["a", "b", "page"]);
+  // Long chains of frames are no problem either.
+  const chain = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`f${i}`, frame({ parent: `f${i + 1}` })]));
+  assert.equal(buildTree(chain).roots[0].id, "f4999");
+});
+
+test("a copy can go without what its part has", () => {
+  const design = {
+    part: frame({ part: true, layout: "row", sw: "hug", radius: 8, shadow: "small", fill: "#ff0000" }),
+    label: { type: "text", order: "V", parent: "part", text: "Buy", link: "https://example.com", color: "#ffffff" },
+    icon: { type: "image", order: "W", parent: "part", alt: "Cart" },
+    copy: { type: "instance", order: "X", of: "part" },
+  };
+  const { node } = setUp(design);
+  const values = { sw: null, w: 300, radius: null, shadow: null, fill: null };
+  const change = [edits.setValues(node("copy"), values), edits.setValues(node("copy/label"), { link: null, color: null }), edits.setValues(node("copy/icon"), { alt: null })];
+  const changed = change.reduce(apply, design);
+  const { nodes } = buildTree(changed);
+  for (const key of ["sw", "radius", "shadow", "fill"]) assert.equal(nodes.get("copy").layer[key], undefined, key);
+  assert.equal(nodes.get("copy").layer.w, 300);
+  assert.deepEqual([nodes.get("copy/label").layer.link, nodes.get("copy/label").layer.color, nodes.get("copy/icon").layer.alt], [undefined, undefined, ""]);
+  assert.equal(nodes.get("part").layer.radius, 8);
+  assert.deepEqual(edits.differences(changed.copy).sort(), ["fill", "over:icon:alt", "over:label:color", "over:label:link", "radius", "shadow"]);
+});

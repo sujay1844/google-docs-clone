@@ -15,7 +15,7 @@ defmodule GoogleDocsClone.Design.Layer do
   @values %{
     # Where it is. Layers without a parent are on the canvas itself.
     "parent" => :id,
-    "order" => {:text, 200},
+    "order" => {:text, 1000},
     "name" => {:text, 100},
     "hidden" => :boolean,
     "locked" => :boolean,
@@ -75,7 +75,12 @@ defmodule GoogleDocsClone.Design.Layer do
   # What an instance can have differently from its part, with "over:<layer>:<value>" as key.
   @own ~w(text fill gradient color image alt link hidden)
 
+  # What a copy of a part can go without when the part has it, with "none" as value
+  @optional ~w(sw sh fill gradient angle border borderWidth radius shadow opacity color link)
+
   def theme, do: @theme
+
+  def optional?(key), do: key in @optional
 
   def valid_id?(id), do: is_binary(id) and id =~ ~r/\A[\w-]{1,40}\z/
 
@@ -102,10 +107,11 @@ defmodule GoogleDocsClone.Design.Layer do
     case override(key) do
       nil -> false
       "text" -> text?(value)
-      own -> check(@values[own], value)
+      own -> valid_value?(own, value)
     end
   end
 
+  defp valid_value?(key, "none") when key in @optional, do: true
   defp valid_value?(key, value), do: is_map_key(@values, key) and check(@values[key], value)
 
   defp override(key) do

@@ -21,6 +21,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     if role = Sharing.role(id, user) do
       send(self(), :after_join)
       name = if user, do: user.name, else: String.slice(name, 0, @max_name_length)
+      name = if String.trim(name) == "", do: "Someone", else: name
       {:ok, %{role: role}, assign(socket, client_id: client_id, name: name, role: role)}
     else
       {:error, %{reason: "no_access"}}

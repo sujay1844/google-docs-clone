@@ -132,6 +132,44 @@ defmodule GoogleDocsClone.DesignTest do
     assert [%{id: "a", children: [%{id: "b", children: [%{id: "c"}]}]}] = Tree.nodes(design)
   end
 
+  test "copies of parts in parts, and long chains of frames, can't keep the server busy" do
+    parts =
+      for i <- 0..40, id <- ["p", "l", "r"], into: %{"page" => @frame} do
+        if id == "p",
+          do: {"p#{i}", Map.put(@frame, "part", true)},
+          else:
+            {"#{id}#{i}",
+             %{"type" => "instance", "order" => "V", "parent" => "p#{i}", "of" => "p#{i + 1}"}}
+      end
+
+    long = Map.merge(@text, %{"parent" => "p40", "text" => String.duplicate("a", 100_000)})
+    chain = Map.new(1..5000, &{"f#{&1}", Map.put(@frame, "parent", "f#{&1 + 1}")})
+    loops = Map.put(chain, "f5000", Map.put(@frame, "parent", "f1"))
+
+    for design <- [parts, Map.put(parts, "long", long), chain, loops] do
+      {time, nodes} = :timer.tc(fn -> Tree.nodes(design) end)
+      assert time < 2_000_000
+      assert count(nodes) <= 15_000
+      assert nodes |> Enum.map(&Tree.all_text/1) |> IO.iodata_length() < 15_000_000
+    end
+  end
+
+  defp count(nodes), do: Enum.sum_by(nodes, &(1 + count(&1.children)))
+
+  test "a layer whose frame was deleted by someone else goes to the canvas" do
+    design = %{"a" => Map.put(@text, "parent", "gone"), "b" => Map.put(@frame, "parent", "a")}
+    assert [%{id: "a"}, %{id: "b"}] = Tree.nodes(design)
+  end
+
+  test "the picture of a page has everything on it, and nothing of other pages" do
+    texts = Map.new(1..200, &{"t#{&1}", Map.put(@text, "parent", "page")})
+    others = Map.new(1..50, &{"other#{&1}", Map.put(@frame, "order", "Z")})
+    design = texts |> Map.merge(others) |> Map.put("page", Map.put(@frame, "order", "A"))
+
+    assert design |> Design.preview() |> Map.keys() |> Enum.sort() ==
+             Enum.sort(["page" | Map.keys(texts)])
+  end
+
   test "a part doesn't show itself" do
     part = Map.put(@frame, "part", true)
 

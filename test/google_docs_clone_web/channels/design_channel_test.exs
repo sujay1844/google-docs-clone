@@ -72,6 +72,18 @@ defmodule GoogleDocsCloneWeb.DesignChannelTest do
     assert_broadcast "cursor", %{at: nil, selection: ["a"], draft: nil}
   end
 
+  test "nobody is without a name" do
+    %{id: id} = Documents.create(nil, "", Starters.blank(), "design")
+    join = %{"client_id" => "c", "name" => "  "}
+    socket = socket(GoogleDocsCloneWeb.DocumentSocket, "c", %{user: nil})
+
+    {:ok, _, socket} =
+      subscribe_and_join(socket, GoogleDocsCloneWeb.DocumentChannel, "document:" <> id, join)
+
+    push(socket, "comment:start", %{"x" => 1, "y" => 1, "body" => "Hi"})
+    assert_broadcast "thread", %{comments: [%{author: "Someone"}]}
+  end
+
   test "comments are about a place in a layer", %{owner: owner} do
     comment = %{"x" => 0.5, "y" => 0.25, "layer" => "page", "body" => "Larger?"}
     ref = push(owner, "comment:start", comment)

@@ -89,13 +89,13 @@ const select = (start, { page, keep }) => {
       const marquee = between(start, at);
       setUi({ marquee });
       const inside = (root) =>
-        root.children.filter((node) => !node.layer.hidden && !node.layer.locked && overlaps(rectOf(node.id), marquee));
+        root.children.filter((node) => !node.layer.hidden && !node.layer.locked && rectOf(node.id) && overlaps(rectOf(node.id), marquee));
       const isWhole = (root) => {
         const box = rectOf(root.id);
         return [{ x: box.left, y: box.top }, { x: box.right, y: box.bottom }].every((corner) => contains(marquee, corner));
       };
       const found = page
-        ? inside(store.node(page))
+        ? store.tree.roots.filter(({ id }) => id === page).flatMap(inside) // Unless someone just deleted it
         : store.tree.roots
             .filter(({ layer }) => !layer.hidden && !layer.locked)
             .flatMap((root) => {
@@ -150,7 +150,7 @@ const placeholders = (nodes, boxes) =>
 // Dragging layers. They follow the pointer into other frames. In a frame with a layout, a
 // line shows where they'll go.
 const drag = (start, nodes, { staysOut = false } = {}) => {
-  const originals = inTreeOrder(store.tree, highest(nodes));
+  const originals = inTreeOrder(store.tree, highest(nodes)).filter(({ id }) => rectOf(id));
   const originalIds = originals.map(({ id }) => id);
   const boxes = originals.map(({ id }) => rectOf(id));
   const outer = union(boxes);
@@ -158,8 +158,9 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
   const kept = placeholders(originals, boxes);
   let copies = null;
   let drop = null; // The change to make in the end
+  let into = null; // The frame that it's in then
 
-  return {
+  const dragging = {
     scrolls: true,
     move: (event, at) => {
       stage.element.classList.add("dragging");
@@ -171,6 +172,7 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       const ids = moving.map(({ id }) => id);
       const others = (node) => !ids.includes(node.id) && !kept[node.id];
       const parent = staysOut ? null : frameAt(event, { moving: ids, box: outer, home });
+      into = parent?.id;
 
       const offset = { x: at.x - start.x, y: at.y - start.y };
       const fixed = event.shiftKey ? (Math.abs(offset.x) > Math.abs(offset.y) ? "y" : "x") : null;
@@ -202,7 +204,8 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       }
       store.selection = ids;
     },
-    end: () => {
+    end: (event, at) => {
+      if (into && !store.node(into)) dragging.move(event, at); // Someone just deleted it
       finish();
       if (drop) store.commit(drop);
     },
@@ -212,6 +215,7 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       store.setDraft(null);
     },
   };
+  return dragging;
 };
 
 const finish = () => {
@@ -220,7 +224,7 @@ const finish = () => {
 };
 
 const resizeBy = (start, handle) => {
-  const nodes = highest(store.selected);
+  const nodes = highest(store.selected).filter(({ id }) => rectOf(id));
   const boxes = nodes.map(({ id }) => rectOf(id));
   const outer = union(boxes);
   const { parent } = nodes[0];
@@ -228,6 +232,7 @@ const resizeBy = (start, handle) => {
   const targets = isPlaced ? snapTargets(parent, nodes.map(({ id }) => id)) : [];
   const parentBoxes = nodes.map((node) => node.parent && rectOf(node.parent.id));
   const axes = [/[ew]/.test(handle) && "x", /[ns]/.test(handle) && "y"].filter(Boolean);
+  let change = null; // Not only in the draft, which ends when an upload adds a picture meanwhile
 
   const valuesFor = (node, box, parentBox) => {
     const isText = node.layer.type === "text";
@@ -262,11 +267,12 @@ const resizeBy = (start, handle) => {
           ? next
           : rect(next.left + (box.left - outer.left) * scale.x, next.top + (box.top - outer.top) * scale.y, width(box) * scale.x, height(box) * scale.y);
       setUi({ guides });
-      store.setDraft(setAll(nodes, (node) => valuesFor(node, place(boxes[nodes.indexOf(node)]), parentBoxes[nodes.indexOf(node)])));
+      change = setAll(nodes, (node) => valuesFor(node, place(boxes[nodes.indexOf(node)]), parentBoxes[nodes.indexOf(node)]));
+      store.setDraft(change);
     },
     end: () => {
       finish();
-      if (store.draft) store.commit(store.draft);
+      if (change) store.commit(change);
     },
     cancel: () => {
       finish();
@@ -284,6 +290,7 @@ const drawLayer = (event, start, type) => {
   const index = isPlaced ? siblings.length : slotAt(start, siblings.map(({ id }) => rectOf(id) ?? parentBox), layoutOf(parent.layer), parent.layer.wrap);
   const targets = snapTargets(parent, []);
   let made = null;
+  let drawn = null;
 
   const make = (box, isSized) => {
     const layer = newLayer(type, { isSized, onCanvas: !parent });
@@ -312,12 +319,13 @@ const drawLayer = (event, start, type) => {
       }
       setUi({ guides });
       const box = between(start, to);
-      store.setDraft(make({ ...box, right: Math.max(box.right, box.left + 1), bottom: Math.max(box.bottom, box.top + 1) }, true));
+      drawn = make({ ...box, right: Math.max(box.right, box.left + 1), bottom: Math.max(box.bottom, box.top + 1) }, true);
+      store.setDraft(drawn);
       store.selection = [made];
     },
     end: (_event, _at, wasDragged) => {
       finish();
-      const change = wasDragged ? store.draft : make(rect(start.x, start.y - (type === "text" ? HALF_LINE : 0), 0, 0), false);
+      const change = wasDragged ? drawn : make(rect(start.x, start.y - (type === "text" ? HALF_LINE : 0), 0, 0), false);
       setUi({ tool: "select" });
       const group = `text-${made}`;
       store.commit(change, { select: [made], group: type === "text" ? group : null });

@@ -41,10 +41,18 @@ export class LayerView {
     visible.forEach((node, i) => {
       const element = this.show(node, place, frame ? orders[nodes.indexOf(node)] : 0);
       seen.add(node.id);
-      // Moving an element that's typed in would end that.
-      if (container.children[i] !== element) container.insertBefore(element, container.children[i] ?? null);
+      this.putAt(container, i, element);
       if (node.layer.type === "frame") this.place(element, node.children, node, seen);
     });
+  }
+
+  putAt(container, index, element) {
+    if (container.children[index] === element) return;
+    // Moving an element that's typed in would end that, so what's before it goes instead. If
+    // that's still needed, its turn comes later.
+    if (this.editing && element.parentElement === container && element.contains(this.editing))
+      while (container.children[index] !== element) container.children[index].remove();
+    else container.insertBefore(element, container.children[index] ?? null);
   }
 
   show(node, place, order) {

@@ -34,6 +34,7 @@ export class Store {
     this.undos = []; // { change, group, at }
     this.redos = [];
     this.listeners = new Set();
+    this.isLocked = false; // While this person can't change anything
   }
 
   // Calls `listener` after every change of what's shown or selected.
@@ -92,7 +93,7 @@ export class Store {
   // Makes a change that can be undone. Changes with the same `group` are undone together
   // when there's little time between them, or always with `joins`.
   commit(change, { group = null, joins = false, select } = {}) {
-    const real = withoutNoise(change, this.design);
+    const real = this.isLocked ? {} : withoutNoise(change, this.design);
     this.draft = null;
     if (select) this.selection = select;
     if (isNothing(real)) return this.changed();
@@ -137,6 +138,7 @@ export class Store {
   }
 
   step(from, to) {
+    if (this.isLocked) return false;
     let change = {};
     // Nothing may be left to undo after what others did.
     while (from.length > 0 && isNothing(change)) change = withoutNoise(from.pop().change, this.design);

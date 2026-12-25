@@ -41,7 +41,7 @@ drawExtra(() => {
         className: `pin ${thread.id === activeId ? "active" : ""} ${thread.resolved ? "resolved" : ""}`,
         left: x,
         top: y,
-        text: first ? [...first.author][0].toUpperCase() : "+",
+        text: first ? ([...first.author][0] ?? "?").toUpperCase() : "+",
         data: { pin: thread.id },
       };
     });

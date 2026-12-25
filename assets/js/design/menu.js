@@ -30,7 +30,7 @@ const items = () => {
     ],
     [
       canGroup && ["Group", actions.group, "Ctrl+G"],
-      canGroup && every((node) => node.layer.type === "frame" && !node.of && node.children.length > 0) && ["Ungroup", actions.ungroup, "Ctrl+Shift+G"],
+      canGroup && every((node) => node.layer.type === "frame" && !node.of && !node.layer.part && node.children.length > 0) && ["Ungroup", actions.ungroup, "Ctrl+Shift+G"],
       canGroup && !every((node) => node.of || node.layer.part) && ["Make reusable", actions.makePart, "Ctrl+Alt+K"],
       isOne && node.layer.part && ["Add a copy of this part", () => actions.usePart(node.id)],
       every((node) => node.of && isOwn(node)) && ["Make separate from its part", actions.detach, "Ctrl+Alt+B"],

@@ -18,12 +18,18 @@ import "./design/preview";
 import { startPublishing } from "./design/publish";
 import "./design/settings";
 import "./design/shortcuts";
-import { composing } from "./design/text_editing";
+import { cancelGesture } from "./design/pointer";
+import { composing, stopTyping } from "./design/text_editing";
 
 const editingTools = document.querySelectorAll("#tools [data-tool]:not([data-tool=select], [data-tool=comment]), #add-picture, #open-insert");
 const root = document.getElementById("design");
 
 watchAccess(({ role, canEdit, isEnabled }) => {
+  store.isLocked = !isEnabled;
+  if (!isEnabled) {
+    stopTyping();
+    cancelGesture();
+  }
   setUi({ canEdit: isEnabled, ...(!isEnabled && { tool: "select" }) });
   editingTools.forEach((tool) => (tool.hidden = !isEnabled));
   root.classList.toggle("view-only", !canEdit);

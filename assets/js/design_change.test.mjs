@@ -64,6 +64,20 @@ test("there is always room between two places", () => {
     assert.ok(place < first);
     first = place;
   }
+  // The server doesn't take places of more than 1000 characters.
+  let [start, end] = [placeBetween(), placeBetween()];
+  let below = placeBetween(start, null);
+  for (let i = 0; i < 5000; i++) {
+    const [before, after] = [placeBetween(null, start), placeBetween(end)];
+    assert.ok(before < start && after > end);
+    [start, end] = [before, after];
+  }
+  assert.ok(start.length < 300 && end.length < 300);
+  for (let i = 0; i < 1000; i++) below = placeBetween(start, below);
+  assert.ok(below.length < 700);
+  const many = placesBetween(null, null, 5000);
+  assert.deepEqual(many, [...new Set(many)].sort());
+  assert.ok(Math.max(...many.map((place) => place.length)) < 20);
   const places = placesBetween("A", "B", 20);
   assert.deepEqual(places, [...places].sort());
   assert.ok(places[0] > "A" && places.at(-1) < "B");
