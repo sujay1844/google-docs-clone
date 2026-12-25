@@ -167,12 +167,30 @@ defmodule GoogleDocsClone.ExportTest do
     files = Map.new(files, fn {name, content} -> {to_string(name), content} end)
     assert files["word/media/picture1.png"] == "PNG"
     refute is_map_key(files, "word/media/picture2.webp")
+    assert files["word/_rels/document.xml.rels"] =~ ~r"Target=.http[^ ]+/images/b"
     document = files["word/document.xml"]
     document |> :binary.bin_to_list() |> :xmerl_scan.string(quiet: true)
     assert document =~ ~s(cx="2857500" cy="1905000")
     # As wide as the page
     assert document =~ ~s(cx="5715000" cy="3810000")
     assert document =~ "<w:hyperlink"
+  end
+
+  test "a picture that's in a document many times doesn't make a huge file" do
+    delta = document(List.duplicate(%{"image" => "/images/a"}, 100) ++ ["\n"])
+
+    image = %{
+      content_type: "image/png",
+      width: 1,
+      height: 1,
+      data: String.duplicate("a", 5_000_000)
+    }
+
+    file = Export.file("a", delta, "html", %{"/images/a" => image}).content
+    assert IO.iodata_length(file) < 34_000_000
+
+    assert file |> IO.iodata_to_binary() |> String.split(~r"src=.http[^ ]+/images/a") |> length() ==
+             96
   end
 
   test "an empty or unnamed document can be exported too" do

@@ -17,6 +17,7 @@ defmodule GoogleDocsClone.DocumentServer do
   @supervisor GoogleDocsClone.DocumentSupervisor
   # Stop the server after this many ms of inactivity to keep memory bounded.
   @idle_timeout :timer.minutes(10)
+  @max_bytes 5_000_000
 
   @type author :: %{optional(:user_id) => integer() | nil, optional(:name) => String.t()}
 
@@ -183,11 +184,10 @@ defmodule GoogleDocsClone.DocumentServer do
   defp compose(operations), do: operations |> Enum.map(& &1.delta) |> Delta.compose_all()
 
   defp commit(op_id, transformed, author, state) do
-    try do
-      {:ok, new_delta} = Delta.apply(state.delta, transformed)
-      new_revision = state.revision + 1
-      save!(state.id, new_delta, new_revision, transformed, op_id, author)
-
+    with {:ok, new_delta} <- Delta.apply(state.delta, transformed),
+         :ok <- check_size(new_delta, state.delta),
+         new_revision = state.revision + 1,
+         :ok <- save(state.id, new_delta, new_revision, transformed, op_id, author) do
       # Includes the sender, which recognizes its own `id` and treats it as an ack.
       Endpoint.broadcast("document:" <> state.id, "operation", %{
         delta: transformed,
@@ -196,11 +196,31 @@ defmodule GoogleDocsClone.DocumentServer do
       })
 
       {:reply, :ok, %{state | delta: new_delta, revision: new_revision}, @idle_timeout}
-    rescue
-      e ->
-        Logger.error("Failed to apply delta on #{state.id}: #{Exception.message(e)}")
-        {:reply, {:error, :apply_failed}, state, @idle_timeout}
+    else
+      :error -> {:reply, {:error, :apply_failed}, state, @idle_timeout}
+      {:error, _} = error -> {:reply, error, state, @idle_timeout}
     end
+  end
+
+  # Every edit saves the whole document. One that's too large already can still shrink.
+  defp check_size(new_delta, old_delta) do
+    size = encoded_size(new_delta)
+
+    if size > @max_bytes and size > encoded_size(old_delta),
+      do: {:error, :document_too_large},
+      else: :ok
+  end
+
+  defp encoded_size(delta), do: delta |> Jason.encode_to_iodata!() |> IO.iodata_length()
+
+  # The database can be busy, or the disk full. That says nothing about the edit.
+  defp save(id, delta, revision, change, op_id, author) do
+    save!(id, delta, revision, change, op_id, author)
+    :ok
+  rescue
+    error ->
+      Logger.error("Failed to save #{id}: #{Exception.message(error)}")
+      {:error, :not_saved}
   end
 
   defp save!(id, delta, revision, change, op_id, author, more \\ []) do

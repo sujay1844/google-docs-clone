@@ -9,8 +9,8 @@ const canKeep = ({ method, url }) => {
   return (
     method === "GET" &&
     origin === location.origin &&
-    search === "" &&
-    (pathname === "/" || /^\/document\/[^/]+$/.test(pathname) || /^\/(assets|images)\//.test(pathname))
+    (pathname.startsWith("/assets/") ||
+      (search === "" && /^\/(document\/[^/]+|images\/[^/]+)?$/.test(pathname)))
   );
 };
 
@@ -33,8 +33,14 @@ const keep = async (request, response) => {
   await Promise.all(entries.slice(0, Math.max(entries.length - MAX_ENTRIES, 0)).map((old) => cache.delete(old)));
 };
 
+// Files with a version in their address never change, and are gone after the next release.
+const isFinal = ({ url }) => new URL(url).search === "?vsn=d";
+
 const load = async (event) => {
   const { request } = event;
+  const kept = await caches.match(request, { ignoreVary: true });
+  if (kept && isFinal(request)) return kept;
+
   const fetched = fetch(request).then((response) => {
     if (response.status >= 500) throw new Error("The server is down");
     event.waitUntil(keep(request, response.clone()));
@@ -42,7 +48,6 @@ const load = async (event) => {
   });
   event.waitUntil(fetched.catch(() => {}));
 
-  const kept = await caches.match(request, { ignoreVary: true });
   if (!kept) return fetched.catch((error) => (request.mode === "navigate" ? offlinePage() : Promise.reject(error)));
   const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, kept));
   return Promise.race([fetched.catch(() => kept), slow]);

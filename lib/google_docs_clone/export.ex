@@ -6,6 +6,7 @@ defmodule GoogleDocsClone.Export do
 
   alias GoogleDocsClone.Delta
   alias GoogleDocsClone.Export.{HTML, Markdown, Word}
+  alias GoogleDocsCloneWeb.Endpoint
 
   defmodule Line do
     @moduledoc "A line's own format, and its text and embeds as `{content, format}`."
@@ -39,13 +40,16 @@ defmodule GoogleDocsClone.Export do
     end
   end
 
-  @doc "Changes the address of every picture in a document."
-  def map_images(delta, change) do
+  @doc "Gives uploaded pictures an address that works outside of this app, except for `images`."
+  def link_images(delta, images) do
     delta
     |> Delta.ops()
     |> Enum.map(fn
-      %{"insert" => %{"image" => url}} = op -> %{op | "insert" => %{"image" => change.(url)}}
-      op -> op
+      %{"insert" => %{"image" => "/" <> _ = path}} = op when not is_map_key(images, path) ->
+        %{op | "insert" => %{"image" => Endpoint.url() <> path}}
+
+      op ->
+        op
     end)
     |> Delta.wrap()
   end

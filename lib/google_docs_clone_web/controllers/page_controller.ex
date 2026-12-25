@@ -9,7 +9,7 @@ defmodule GoogleDocsCloneWeb.PageController do
   def home(conn, params) do
     user = conn.assigns.current_user
     view = if user && params["view"] in @views, do: params["view"]
-    search = if is_binary(params["q"]), do: String.trim(params["q"]), else: ""
+    search = if is_binary(params["q"]), do: search_for(params["q"]), else: ""
     viewer = user || get_session(conn, :recent_documents, [])
 
     conn
@@ -23,6 +23,9 @@ defmodule GoogleDocsCloneWeb.PageController do
       google_login: GoogleLogin.enabled?()
     )
   end
+
+  # Searching for a long text is slow.
+  defp search_for(text), do: text |> String.slice(0, 200) |> String.trim()
 
   def ping(conn, _params) do
     json(conn, %{message: "pong"})

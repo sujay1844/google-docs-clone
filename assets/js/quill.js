@@ -43,4 +43,10 @@ CodeBlock.prototype.format = function (name, value) {
   formatCodeBlock.call(this, name, name === "code-block" && value ? "plain" : value);
 };
 
+// Changing the document while someone composes a character, like in Japanese or with an
+// accent, makes Quill mix up both edits.
+export const composed = async (quill) => {
+  if (quill.composition.isComposing) await new Promise((resolve) => quill.once("composition-end", resolve));
+};
+
 export default Quill;

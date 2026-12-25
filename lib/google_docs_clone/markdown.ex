@@ -16,9 +16,22 @@ defmodule GoogleDocsClone.Markdown do
   @headers for n <- 1..6, into: %{}, do: {"h#{n}", n}
   @cells ~w(th td)
   @max_indent 8
+  @max_ms 10_000
 
   @spec to_delta(String.t()) :: Delta.delta()
   def to_delta(markdown) do
+    # The parser takes practically forever for some texts.
+    task = Task.async(fn -> convert(markdown) end)
+
+    case Task.yield(task, @max_ms) || Task.shutdown(task, :brutal_kill) do
+      {:ok, document} -> document
+      _ -> plain(markdown)
+    end
+  end
+
+  @doc "Like `to_delta/1`, but without a time limit. Only for text that isn't from a visitor."
+  @spec convert(String.t()) :: Delta.delta()
+  def convert(markdown) do
     {_status, ast, _messages} = EarmarkParser.as_ast(markdown, gfm_tables: true)
     document = ast |> blocks(%{}) |> List.flatten() |> to_document()
     if Delta.valid?(document), do: document, else: plain(markdown)
@@ -52,8 +65,9 @@ defmodule GoogleDocsClone.Markdown do
   defp inline?(text) when is_binary(text), do: true
   defp inline?({tag, _, _, _}), do: is_map_key(@inline, tag) or tag in ~w(a img br span kbd)
 
-  defp block({tag, _, children, _}, line) when is_map_key(@headers, tag),
-    do: paragraph(children, Map.put(line, "header", @headers[tag]))
+  # A line is one thing only, so a heading in a list or quote is just a heading.
+  defp block({tag, _, children, _}, _line) when is_map_key(@headers, tag),
+    do: paragraph(children, %{"header" => @headers[tag]})
 
   defp block({"blockquote", _, children, _}, _line), do: blocks(children, %{"blockquote" => true})
 

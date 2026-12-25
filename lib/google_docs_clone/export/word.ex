@@ -27,8 +27,9 @@ defmodule GoogleDocsClone.Export.Word do
   @units_per_pixel 9525
 
   def file(title, delta, images) do
-    {blocks, ordered_lists} = delta |> Export.blocks() |> number_lists()
     images = Map.filter(images, fn {_, image} -> is_map_key(@extensions, image.content_type) end)
+    delta = Export.link_images(delta, images)
+    {blocks, ordered_lists} = delta |> Export.blocks() |> number_lists()
     # Pictures that can't be in the file become links.
     links = blocks |> links() |> Map.drop(Map.keys(images))
 

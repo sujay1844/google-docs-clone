@@ -47,6 +47,53 @@ defmodule GoogleDocsCloneWeb.DocumentChannelTest do
     assert String.starts_with?(doc.content, "Hi")
   end
 
+  test "only people who can edit see text that was deleted", context do
+    %{sender: sender, doc_id: doc_id, base: base} = context
+    insert = %{"ops" => [%{"insert" => "secret public"}]}
+    :ok = DocumentServer.apply_delta(doc_id, "op-1", insert, base)
+    :ok = DocumentServer.apply_delta(doc_id, "op-2", %{"ops" => [%{"delete" => 7}]}, base + 1)
+    :ok = Sharing.set_link_role(doc_id, "viewer")
+    broadcast_from!(%{sender | channel_pid: self()}, "access_changed", %{})
+    assert_push "access", %{role: "viewer"}
+
+    ref = push(sender, "sync", %{"revision" => base})
+    assert_reply ref, :ok, %{operations: [first, last]}
+    assert [first.revision, last.revision] == [base + 1, base + 2]
+    assert first.delta == %{"ops" => []}
+    assert last.delta == %{"ops" => [%{"insert" => "public"}]}
+  end
+
+  test "an edit that couldn't be saved can be sent again", context do
+    %{sender: sender, doc_id: doc_id, base: base} = context
+    Process.unlink(sender.channel_pid)
+    monitor = Process.monitor(sender.channel_pid)
+    edit = %{"ops" => [%{"insert" => "Hi"}]}
+
+    full =
+      "CREATE TRIGGER full BEFORE INSERT ON operations BEGIN SELECT RAISE(ABORT, 'full'); END"
+
+    Repo.query!(full)
+
+    push(sender, "operation", %{"delta" => edit, "revision" => base, "id" => "op-1"})
+    assert_receive {:DOWN, ^monitor, _, _, :not_saved}
+    refute_push "error", _
+
+    Repo.query!("DROP TRIGGER full")
+    assert :ok = DocumentServer.apply_delta(doc_id, "op-1", edit, base)
+    assert {:ok, %{revision: revision}} = DocumentServer.snapshot(doc_id)
+    assert revision == base + 1
+  end
+
+  test "documents can't grow forever, but large ones can shrink", %{doc_id: doc_id, base: base} do
+    insert = &%{"ops" => [%{"insert" => String.duplicate("a", &1)}]}
+    assert :ok = DocumentServer.apply_delta(doc_id, "1", insert.(4_900_000), base)
+
+    assert {:error, :document_too_large} =
+             DocumentServer.apply_delta(doc_id, "2", insert.(200_000), base + 1)
+
+    assert :ok = DocumentServer.apply_delta(doc_id, "3", %{"ops" => [%{"delete" => 9}]}, base + 1)
+  end
+
   test "two concurrent ops at the same base both converge", %{
     sender: sender,
     doc_id: doc_id,

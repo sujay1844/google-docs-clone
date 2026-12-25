@@ -2,7 +2,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   use Phoenix.Channel
   require Logger
 
-  alias GoogleDocsClone.{Comments, DocumentServer, Sharing}
+  alias GoogleDocsClone.{Comments, Delta, DocumentServer, Sharing}
   alias GoogleDocsClone.Comments.Comment
   alias GoogleDocsCloneWeb.Presence
 
@@ -79,6 +79,10 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
       :ok ->
         {:noreply, socket}
 
+      # Clients rejoin after this, and then send the edit again.
+      {:error, :not_saved} ->
+        {:stop, :not_saved, socket}
+
       {:error, reason} ->
         Logger.warning("operation rejected on #{doc_id}: #{reason}")
         push(socket, "error", %{reason: to_string(reason), id: op_id})
@@ -97,6 +101,8 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     doc_id = document_id(socket)
     {:ok, %{title: title}} = DocumentServer.snapshot(doc_id)
     operations = DocumentServer.operations_since(doc_id, revision)
+    can_edit? = Sharing.can_edit?(socket.assigns.role)
+    operations = if can_edit?, do: operations, else: without_deleted_text(operations)
     threads = doc_id |> Comments.list() |> Enum.map(&render_thread/1)
     {:reply, {:ok, %{title: title, operations: operations, threads: threads}}, socket}
   end
@@ -158,6 +164,16 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
   defp handle_event("sharing:member", %{"email" => email, "role" => role}, socket)
        when is_binary(email) do
     socket |> document_id() |> Sharing.set_member(email, role) |> reply_sharing(socket)
+  end
+
+  # The history is only for people who can edit. Others get all changes as one, which
+  # doesn't have text that was deleted since. Clients still expect every revision.
+  defp without_deleted_text([]), do: []
+
+  defp without_deleted_text(operations) do
+    change = operations |> Enum.map(& &1.delta) |> Delta.compose_all()
+    {earlier, [last]} = Enum.split(operations, -1)
+    Enum.map(earlier, &%{&1 | delta: Delta.wrap([])}) ++ [%{last | delta: change}]
   end
 
   defp reply_sharing({:error, message}, socket),

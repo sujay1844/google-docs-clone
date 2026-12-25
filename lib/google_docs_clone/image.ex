@@ -7,11 +7,13 @@ defmodule GoogleDocsClone.Image do
   use Ecto.Schema
   import Ecto.Query
 
-  alias GoogleDocsClone.{Delta, Documents, Repo}
+  alias GoogleDocsClone.{Delta, Documents, Operations, Repo}
 
   @max_bytes 5_000_000
   # Downloads have all of a document's pictures in memory.
-  @max_document_bytes 50_000_000
+  @max_document_bytes 25_000_000
+  # Nobody can delete documents without an owner, so those can't fill the disk.
+  @max_ownerless_bytes 200_000_000
   @max_side 20_000
 
   @primary_key {:id, :string, autogenerate: false}
@@ -46,6 +48,9 @@ defmodule GoogleDocsClone.Image do
       stored_bytes(document_id) + byte_size(data) > @max_document_bytes ->
         {:error, "This document has no room for more pictures"}
 
+      user == nil and ownerless_bytes() + byte_size(data) > @max_ownerless_bytes ->
+        {:error, "Log in to add pictures"}
+
       true ->
         image =
           Repo.insert!(%__MODULE__{
@@ -62,48 +67,72 @@ defmodule GoogleDocsClone.Image do
     end
   end
 
-  defp stored_bytes(document_id) do
-    images = from i in __MODULE__, where: i.document_id == ^document_id
-    Repo.one(from i in images, select: coalesce(sum(fragment("length(?)", i.data)), 0))
+  defp stored_bytes(document_id),
+    do: total_bytes(from i in __MODULE__, where: i.document_id == ^document_id)
+
+  defp ownerless_bytes do
+    total_bytes(
+      from i in __MODULE__,
+        join: d in Documents,
+        on: d.id == i.document_id,
+        where: is_nil(d.owner_id)
+    )
   end
+
+  defp total_bytes(images),
+    do: Repo.one(from i in images, select: coalesce(sum(fragment("length(?)", i.data)), 0))
 
   def get(id), do: Repo.get(__MODULE__, id)
 
-  @doc "The uploaded pictures in a document, by their path."
+  @doc "The uploaded pictures in a document, by their path. Leaves out those that are too much."
   @spec in_document(Delta.delta()) :: %{String.t() => %__MODULE__{}}
   def in_document(delta) do
     ids =
       for %{"insert" => %{"image" => "/images/" <> id}} <- Delta.ops(delta), uniq: true, do: id
+
+    sizes =
+      from i in __MODULE__, where: i.id in ^ids, select: {i.id, fragment("length(?)", i.data)}
+
+    {ids, _total} =
+      for {id, size} <- Repo.all(sizes), reduce: {[], 0} do
+        {ids, total} when total + size <= @max_document_bytes -> {[id | ids], total + size}
+        result -> result
+      end
 
     from(i in __MODULE__, where: i.id in ^ids)
     |> Repo.all()
     |> Map.new(&{"/images/" <> &1.id, &1})
   end
 
-  @doc "Deletes the pictures of a document. One that's in another document moves there."
-  def delete_with_document(document_id) do
-    for id <- Repo.all(from i in __MODULE__, where: i.document_id == ^document_id, select: i.id) do
-      image = from i in __MODULE__, where: i.id == ^id
-
-      if other = other_document(id, document_id),
-        do: Repo.update_all(image, set: [document_id: other]),
-        else: Repo.delete_all(image)
-    end
+  @doc "The pictures of a document that's going to be deleted, and which other document has each."
+  @spec other_documents(String.t()) :: [{String.t(), String.t() | nil}]
+  def other_documents(document_id) do
+    for id <- Repo.all(from i in __MODULE__, where: i.document_id == ^document_id, select: i.id),
+        do: {id, other_document(id, document_id)}
   end
 
-  # A copy has its pictures in `base`, also after they were removed from it.
-  defp other_document(id, document_id) do
-    path = "%/images/" <> String.replace(id, "_", "\\_") <> "%"
+  @doc "Moves a picture to another document. Without one, it's deleted."
+  def move(id, nil), do: Repo.delete_all(from i in __MODULE__, where: i.id == ^id)
 
-    Repo.one(
+  def move(id, document_id) do
+    Repo.update_all(from(i in __MODULE__, where: i.id == ^id), set: [document_id: document_id])
+  end
+
+  # It can also be in what a document started with, or in the history since then.
+  defp other_document(id, document_id) do
+    path = "/images/" <> id
+
+    in_operation =
+      from o in Operations,
+        where: o.document_id != ^document_id and fragment("instr(?, ?) > 0", o.delta, ^path),
+        select: o.document_id
+
+    in_base =
       from d in Documents,
-        where: d.id != ^document_id,
-        where:
-          fragment("? LIKE ? ESCAPE '\\'", d.delta, ^path) or
-            fragment("? LIKE ? ESCAPE '\\'", d.base, ^path),
-        limit: 1,
+        where: d.id != ^document_id and fragment("instr(?, ?) > 0", d.base, ^path),
         select: d.id
-    )
+
+    Repo.one(limit(in_base, 1)) || Repo.one(limit(in_operation, 1))
   end
 
   # From what's in the file, because browsers can claim anything. No SVG, which can have scripts.

@@ -2,16 +2,11 @@ defmodule GoogleDocsClone.Export.Markdown do
   @moduledoc "Documents as Markdown. It has no colors, underlines or alignment, so those are lost."
 
   alias GoogleDocsClone.Export
-  alias GoogleDocsCloneWeb.Endpoint
 
   # In the order they're nested, so that a format goes on when one inside of it changes.
   @marks [{"bold", "**"}, {"italic", "*"}, {"strike", "~~"}]
 
-  def file(_title, delta, images) do
-    delta
-    |> Export.map_images(&if(is_map_key(images, &1), do: Endpoint.url() <> &1, else: &1))
-    |> render()
-  end
+  def file(_title, delta, _images), do: delta |> Export.link_images(%{}) |> render()
 
   def render(delta) do
     delta
