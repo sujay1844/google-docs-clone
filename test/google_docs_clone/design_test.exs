@@ -32,7 +32,12 @@ defmodule GoogleDocsClone.DesignTest do
   end
 
   defp describe(%{id: id, layer: layer, children: children}, place, order) do
-    children = Enum.zip_with(children, Style.reading_order(layer, children), &describe(&1, Style.layout(layer), &2))
+    children =
+      Enum.zip_with(
+        children,
+        Style.reading_order(layer, children),
+        &describe(&1, Style.layout(layer), &2)
+      )
 
     %{
       "id" => id,
@@ -112,7 +117,9 @@ defmodule GoogleDocsClone.DesignTest do
   test "a design can't get more layers than anyone needs" do
     design = Map.new(1..5000, &{"l#{&1}", @frame})
     assert Design.apply(design, %{"more" => %{"new" => @frame}}) == :error
-    assert {:ok, _} = Design.apply(design, %{"l1" => %{"del" => true}, "more" => %{"new" => @frame}})
+
+    assert {:ok, _} =
+             Design.apply(design, %{"l1" => %{"del" => true}, "more" => %{"new" => @frame}})
   end
 
   test "frames that people put in each other at the same time stay visible" do
@@ -155,6 +162,8 @@ defmodule GoogleDocsClone.DesignTest do
     }
 
     assert Design.text(design) == "Buy now\nHello"
-    assert design |> Design.preview() |> Map.keys() |> Enum.sort() == ~w(label one page part secret)
+
+    assert design |> Design.preview() |> Map.keys() |> Enum.sort() ==
+             ~w(label one page part secret)
   end
 end

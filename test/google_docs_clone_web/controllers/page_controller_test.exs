@@ -3,7 +3,7 @@ defmodule GoogleDocsCloneWeb.PageControllerTest do
 
   test "GET / invites newcomers to create a document", %{conn: conn} do
     html = conn |> get(~p"/") |> html_response(200)
-    assert html =~ "Documents you open in this browser will be listed here."
+    assert html =~ "Documents and designs you open in this browser will be listed here."
     assert html =~ "New document"
   end
 

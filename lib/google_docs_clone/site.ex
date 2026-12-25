@@ -61,7 +61,12 @@ defmodule GoogleDocsClone.Site do
     with %{} = site <- Repo.one(query),
          pages = site.design |> Jason.decode!() |> pages(),
          {_path, page} <- List.keyfind(pages, path, 0) do
-      %{title: site.title, slug: slug, page: page, paths: Map.new(pages, fn {path, page} -> {page.id, path} end)}
+      %{
+        title: site.title,
+        slug: slug,
+        page: page,
+        paths: Map.new(pages, fn {path, page} -> {page.id, path} end)
+      }
     end
   end
 

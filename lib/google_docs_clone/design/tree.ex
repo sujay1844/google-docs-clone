@@ -17,7 +17,14 @@ defmodule GoogleDocsClone.Design.Tree do
 
   @doc "The frames on the canvas are the pages of a website, except for the parts."
   def pages(design),
-    do: for(%{layer: %{"type" => "frame"} = layer} = node <- nodes(design), !layer["part"], !layer["of"], !layer["hidden"], do: node)
+    do:
+      for(
+        %{layer: %{"type" => "frame"} = layer} = node <- nodes(design),
+        !layer["part"],
+        !layer["of"],
+        !layer["hidden"],
+        do: node
+      )
 
   def all_text(%{layer: %{"hidden" => true}}), do: []
   def all_text(%{layer: %{"type" => "text"} = layer}), do: [layer["text"] || ""]
@@ -105,7 +112,8 @@ defmodule GoogleDocsClone.Design.Tree do
     %{
       id: node_id,
       layer: layer,
-      children: Enum.map(child_ids, &build(&1, design, children, inside, depth + 1, loop_root || id))
+      children:
+        Enum.map(child_ids, &build(&1, design, children, inside, depth + 1, loop_root || id))
     }
   end
 

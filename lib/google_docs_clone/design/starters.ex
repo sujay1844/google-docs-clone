@@ -6,7 +6,11 @@ defmodule GoogleDocsClone.Design.Starters do
 
   @path Path.join(__DIR__, "sections.json")
   @external_resource @path
-  @sections @path |> File.read!() |> Jason.decode!() |> Map.fetch!("sections") |> Map.new(&{&1["id"], &1["layer"]})
+  @sections @path
+            |> File.read!()
+            |> Jason.decode!()
+            |> Map.fetch!("sections")
+            |> Map.new(&{&1["id"], &1["layer"]})
 
   @page %{
     "type" => "frame",

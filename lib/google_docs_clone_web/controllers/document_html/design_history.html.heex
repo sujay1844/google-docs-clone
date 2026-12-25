@@ -6,7 +6,10 @@
       <div id="world"></div>
       <div id="overlay"></div>
     </main>
-    <aside aria-label="Versions" class="overflow-y-auto border-s border-slate-200 bg-slate-50 p-3 text-sm">
+    <aside
+      aria-label="Versions"
+      class="overflow-y-auto border-s border-slate-200 bg-slate-50 p-3 text-sm"
+    >
       <p :if={@history.operations == []} class="px-2 text-slate-600">
         Nobody has edited this yet. Once someone does, you can see every version here and go back to any of them.
       </p>

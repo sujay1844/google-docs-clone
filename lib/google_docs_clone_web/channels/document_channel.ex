@@ -104,7 +104,10 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
     {:ok, %{title: title, kind: kind}} = DocumentServer.snapshot(doc_id)
     operations = DocumentServer.operations_since(doc_id, revision)
     can_edit? = Sharing.can_edit?(socket.assigns.role)
-    operations = if can_edit?, do: operations, else: without_deleted_text(operations, Documents.type(kind))
+
+    operations =
+      if can_edit?, do: operations, else: without_deleted_text(operations, Documents.type(kind))
+
     threads = doc_id |> Comments.list() |> Enum.map(&render_thread/1)
     {:reply, {:ok, %{title: title, operations: operations, threads: threads}}, socket}
   end

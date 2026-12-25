@@ -134,5 +134,6 @@ defmodule GoogleDocsClone.Design.Layer do
       value =~ ~r/\A(https?:\/\/[^\s\/]|mailto:[^\s@]+@|tel:\+?[\d])\S*\z/i
   end
 
-  defp text?(value), do: is_binary(value) and String.valid?(value) and not String.contains?(value, "\0")
+  defp text?(value),
+    do: is_binary(value) and String.valid?(value) and not String.contains?(value, "\0")
 end

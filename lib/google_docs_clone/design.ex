@@ -86,7 +86,12 @@ defmodule GoogleDocsClone.Design do
     changed = put_values(layer, entry["set"] || %{})
 
     if ops = entry["text"],
-      do: Map.put(changed, "text", changed["text"] |> document() |> Delta.compose(ops) |> Delta.text()),
+      do:
+        Map.put(
+          changed,
+          "text",
+          changed["text"] |> document() |> Delta.compose(ops) |> Delta.text()
+        ),
       else: changed
   end
 

@@ -55,7 +55,9 @@ defmodule GoogleDocsClone.Design.Style do
       if(layout not in [nil, "column"] and stack != "never", do: "stack-" <> stack),
       if(sizing(layer, :x, place) == "fill", do: "fill"),
       if(layer["phone"] == "hide", do: "hide-phone"),
-      if(layer["type"] == "text" and phone_size(layer) != (layer["size"] || @text["size"]), do: "shrink"),
+      if(layer["type"] == "text" and phone_size(layer) != (layer["size"] || @text["size"]),
+        do: "shrink"
+      ),
       if(layout in @flow and (layer["padX"] || 0) > @page_padding, do: "narrow")
     ]
     |> Enum.filter(& &1)
@@ -101,10 +103,17 @@ defmodule GoogleDocsClone.Design.Style do
         at = layer[axis.offset] || 0
 
         case layer[axis.pin] || "start" do
-          "center" -> {[{axis.start, "calc(50% + #{px(at)})"}], ["-50%" | shift]}
-          "end" -> {[{axis.end, px(at)}], ["0" | shift]}
-          "both" -> {[{axis.start, px(at)}, {axis.end, px(layer[axis.other] || 0)}], ["0" | shift]}
-          "start" -> {[{axis.start, px(at)}], ["0" | shift]}
+          "center" ->
+            {[{axis.start, "calc(50% + #{px(at)})"}], ["-50%" | shift]}
+
+          "end" ->
+            {[{axis.end, px(at)}], ["0" | shift]}
+
+          "both" ->
+            {[{axis.start, px(at)}, {axis.end, px(layer[axis.other] || 0)}], ["0" | shift]}
+
+          "start" ->
+            {[{axis.start, px(at)}], ["0" | shift]}
         end
       end)
 

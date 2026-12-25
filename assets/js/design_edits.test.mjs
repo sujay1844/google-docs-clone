@@ -184,7 +184,9 @@ test("resizes from every side", () => {
   assert.deepEqual(resize(start, "se", 10, 20), rect(0, 0, 110, 70));
   assert.deepEqual(resize(start, "nw", 10, 20), rect(10, 20, 90, 30));
   assert.deepEqual(resize(start, "e", 10, 20), rect(0, 0, 110, 50));
-  assert.deepEqual(resize(start, "e", -500, 0), rect(0, 0, 1, 50));
+  // Past the other side, it's turned over.
+  assert.deepEqual(resize(start, "e", -150, 0), rect(-50, 0, 50, 50));
+  assert.deepEqual(resize(start, "nw", 130, 70), rect(100, 50, 30, 20));
   assert.deepEqual(resize(start, "se", 100, 0, { keepRatio: true }), rect(0, 0, 200, 100));
   assert.deepEqual(resize(start, "nw", -100, 0, { keepRatio: true }), rect(-100, -50, 200, 100));
   assert.deepEqual(resize(start, "e", 10, 0, { fromCenter: true }), rect(-10, 0, 120, 50));

@@ -20,7 +20,13 @@ defmodule GoogleDocsClone.Design.HTML do
     kind = if Style.layout(layer) == "free", do: "free", else: "flow"
     size = "--page-width:#{layer["w"] || 100}px;--page-height:#{layer["h"] || 100}px"
 
-    [~s(<div class="page #{kind}-page), adapts, ~s(" style="#{size}">), layer(page, nil, 0, href), "</div>"]
+    [
+      ~s(<div class="page #{kind}-page),
+      adapts,
+      ~s(" style="#{size}">),
+      layer(page, nil, 0, href),
+      "</div>"
+    ]
   end
 
   defp layer(%{layer: %{"hidden" => true}}, _place, _order, _href), do: []
@@ -82,10 +88,16 @@ defmodule GoogleDocsClone.Design.HTML do
       Enum.any?(node.children, &web_fonts?/1)
   end
 
-  defp web_font?(font), do: Layer.theme()["fonts"][font] |> List.last() |> String.contains?("Variable")
+  defp web_font?(font),
+    do: Layer.theme()["fonts"][font] |> List.last() |> String.contains?("Variable")
 
   @doc "The start of what a page says, for search engines and link previews."
   def description(page) do
-    page |> Tree.all_text() |> List.flatten() |> Enum.join(" ") |> String.replace(~r/\s+/, " ") |> String.slice(0, 200)
+    page
+    |> Tree.all_text()
+    |> List.flatten()
+    |> Enum.join(" ")
+    |> String.replace(~r/\s+/, " ")
+    |> String.slice(0, 200)
   end
 end
