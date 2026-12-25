@@ -119,6 +119,9 @@
       </nav>
     </div>
 
+    <p :if={!@current_user && @google_login} class="-mt-2 pb-4 text-sm text-slate-600">
+      Only this browser has this list, and anyone with a document's link can open it. Log in to keep your documents private and find them on any device.
+    </p>
     <p :if={@list.documents == []} class="py-8 text-slate-600">{nothing_here(assigns)}</p>
 
     <ul
@@ -137,12 +140,12 @@
           <div class="min-w-0 flex-1">
             <h2 class="truncate font-medium">
               <%= if @view == "trash" do %>
-                {Documents.display_title(document.title)}
+                {document.title}
               <% else %>
                 <a
                   href={~p"/document/#{document.id}"}
                   class="outline-none after:absolute after:inset-0 after:rounded-xl"
-                >{Documents.display_title(document.title)}</a>
+                >{document.title}</a>
               <% end %>
             </h2>
             <p :if={document.found} class="line-clamp-3 text-sm text-slate-700">
@@ -163,7 +166,7 @@
                                                                                                                                                                                            " · #{document.owner}"}
             </p>
           </div>
-          <.menu label={"Actions for #{Documents.display_title(document.title)}"}>
+          <.menu label={"Actions for #{document.title}"}>
             <%= if @view == "trash" do %>
               <.menu_action action={~p"/document/#{document.id}/trash"} method="delete">
                 Restore

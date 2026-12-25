@@ -16,10 +16,10 @@ test("the page fills a phone and the toolbar scrolls", async ({ page }) => {
 
   await editor(page).tap();
   await page.keyboard.type("Hello");
-  const quote = page.getByRole("button", { name: "Quote" });
-  await expect(quote).not.toBeInViewport();
-  await quote.tap();
-  await expect(editor(page).locator("blockquote")).toHaveText("Hello");
+  const list = page.getByRole("button", { name: "Bulleted list" });
+  await expect(list).not.toBeInViewport();
+  await list.tap();
+  await expect(editor(page).locator('li[data-list="bullet"]')).toHaveText("Hello");
 });
 
 test("toolbar menus open within the screen", async ({ page }) => {

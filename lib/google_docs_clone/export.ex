@@ -5,7 +5,7 @@ defmodule GoogleDocsClone.Export do
   """
 
   alias GoogleDocsClone.Delta
-  alias GoogleDocsClone.Export.{HTML, Markdown, Word}
+  alias GoogleDocsClone.Export.{Markdown, Word}
   alias GoogleDocsCloneWeb.Endpoint
 
   defmodule Line do
@@ -22,7 +22,6 @@ defmodule GoogleDocsClone.Export do
 
   @types %{
     "markdown" => {".md", "text/markdown", Markdown},
-    "html" => {".html", "text/html", HTML},
     "word" =>
       {".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", Word}
   }

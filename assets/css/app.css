@@ -79,7 +79,7 @@
   }
 
   .ql-toolbar.ql-snow {
-    @apply flex items-center gap-0.5 border-0 p-0 font-sans;
+    @apply flex items-center gap-0.5 border-0 p-0 font-sans md:flex-wrap;
   }
   .ql-toolbar.ql-snow::after {
     content: none;
@@ -111,6 +111,18 @@
   }
   .ql-snow .ql-picker.ql-header {
     @apply w-32;
+  }
+  .ql-snow .ql-picker.ql-header [data-value="blockquote"]::before {
+    content: "Quote";
+  }
+  .ql-snow .ql-picker.ql-header [data-value="code-block"]::before {
+    content: "Code block";
+  }
+  .ql-snow .ql-picker-item[data-value="blockquote"] {
+    @apply border-s-4 border-slate-300 ps-2;
+  }
+  .ql-snow .ql-picker-item[data-value="code-block"] {
+    @apply font-mono text-sm;
   }
   .ql-snow .ql-tooltip {
     @apply z-20 rounded-lg border-slate-200 font-sans shadow-lg;

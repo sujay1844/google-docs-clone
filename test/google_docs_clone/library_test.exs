@@ -48,6 +48,19 @@ defmodule GoogleDocsClone.LibraryTest do
     assert {ids(ann), ids(ann, "trash")} == {[mine], []}
   end
 
+  test "documents without a title go by their first line", %{ann: ann} do
+    %{id: id} = Documents.create(ann)
+    title = fn -> hd(Library.list(ann).documents).title end
+    assert title.() == "Untitled document"
+
+    insert = %{"ops" => [%{"insert" => "\n  Trip to Lisbon \nWe leave on Friday"}]}
+    :ok = DocumentServer.apply_delta(id, "op-1", insert, 0, %{user_id: ann.id, name: "Ann"})
+    assert title.() == "Trip to Lisbon"
+
+    :ok = DocumentServer.set_title(id, "Holiday")
+    assert title.() == "Holiday"
+  end
+
   test "documents that were taken off the list come back when they're opened", %{bob: bob} do
     %{id: id} = Documents.create(nil)
     DocumentVisit.record(bob, [id])

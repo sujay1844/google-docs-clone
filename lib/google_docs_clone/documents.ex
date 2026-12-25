@@ -15,6 +15,8 @@ defmodule GoogleDocsClone.Documents do
 
   alias GoogleDocsCloneWeb.Endpoint
 
+  @max_first_line 80
+
   @primary_key {:id, :string, autogenerate: false}
   @derive {Phoenix.Param, key: :id}
 
@@ -58,7 +60,7 @@ defmodule GoogleDocsClone.Documents do
 
   def copy(id, user) do
     {:ok, %{title: title, delta: delta}} = DocumentServer.snapshot(id)
-    create(user, "Copy of #{display_title(title)}", delta)
+    create(user, "Copy of #{display_title(title, Delta.text(delta))}", delta)
   end
 
   def preview(delta), do: delta |> Export.preview() |> Jason.encode!()
@@ -107,7 +109,23 @@ defmodule GoogleDocsClone.Documents do
     Enum.filter(ids, &(&1 in found))
   end
 
-  def display_title(title) do
-    if String.trim(title) == "", do: "Untitled document", else: title
+  @doc "Gives documents that someone made before logging in to them. Who can open them stays the same."
+  def claim(ids, user) do
+    Repo.update_all(from(d in __MODULE__, where: d.id in ^ids and is_nil(d.owner_id)),
+      set: [owner_id: user.id]
+    )
+
+    :ok
+  end
+
+  @doc "A document without a title goes by its first line, see title.js."
+  def display_title(title, text \\ "") do
+    first_line = Regex.run(~r/\S.*/u, text)
+
+    cond do
+      String.trim(title) != "" -> title
+      first_line -> first_line |> hd() |> String.slice(0, @max_first_line) |> String.trim()
+      true -> "Untitled document"
+    end
   end
 end

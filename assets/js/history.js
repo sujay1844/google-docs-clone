@@ -4,7 +4,7 @@ import { name } from "./identity";
 import Quill from "./quill";
 import { Timeline, placeOf } from "./timeline";
 
-const FILM_MS = 20_000; // How long the whole history takes at normal speed
+const FILM_MS = 20_000; // How long the whole history takes
 const FRAME_MS = 40;
 const LONGEST_STEP_MS = 150;
 
@@ -24,7 +24,6 @@ const timeline = new Timeline(base, operations);
 
 const slider = document.getElementById("position");
 const play = document.getElementById("play");
-const speed = document.getElementById("speed");
 const moment = document.getElementById("moment");
 const showAuthors = document.getElementById("show-authors");
 const sessionList = document.getElementById("sessions");
@@ -86,7 +85,7 @@ const stop = () => {
 const start = () => {
   if (position === timeline.length) show(0);
   play.textContent = "Pause";
-  const stepMs = Math.min(FILM_MS / timeline.length, LONGEST_STEP_MS) / Number(speed.value);
+  const stepMs = Math.min(FILM_MS / timeline.length, LONGEST_STEP_MS);
   let due = position;
   timer = setInterval(() => {
     due += FRAME_MS / stepMs;
@@ -102,11 +101,6 @@ const jump = (to) => {
 };
 
 play.addEventListener("click", () => (timer ? stop() : start()));
-speed.addEventListener("change", () => {
-  if (!timer) return;
-  stop();
-  start();
-});
 slider.addEventListener("input", () => jump(Number(slider.value)));
 showAuthors.addEventListener("change", () =>
   quill.container.classList.toggle("show-authors", showAuthors.checked),

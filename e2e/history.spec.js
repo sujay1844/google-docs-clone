@@ -55,7 +55,6 @@ test("the history plays from the first letter to the latest version", async () =
   await expect(ann.locator("#moment")).toHaveText("The beginning");
 
   // Playing step by step must end where jumping there directly does.
-  await ann.getByLabel("Speed").selectOption("3× faster");
   await play(ann);
   await expect(ann.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect(editor(ann).locator("h1")).toHaveText("Our Plan");
@@ -64,6 +63,14 @@ test("the history plays from the first letter to the latest version", async () =
   await ann.reload();
   await expect(editor(ann).locator("h1")).toHaveText("Our Plan");
   expect(await editor(ann).innerHTML()).toBe(played);
+});
+
+test("a document without edits says so instead of showing an empty timeline", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await newDocument(page);
+  await page.getByRole("link", { name: "Version history" }).click();
+  await expect(page.getByText("Nothing has changed yet")).toBeVisible();
+  for (const name of ["Play", "Restore this version"]) await expect(page.getByRole("button", { name })).toBeHidden();
 });
 
 test("restoring a version changes the document for everyone", async ({ browser }) => {

@@ -157,11 +157,31 @@ test("the outline lists headings and jumps to them", async ({ page }) => {
   await expect(outline).toContainText("Headings you add");
   await page.keyboard.type(`# First\n${"line\n".repeat(60)}## Last one\nEnd`);
   await expect(outline.getByRole("button")).toHaveText(["First", "Last one"]);
-  await expect(page.locator("#word-count")).toHaveText("64 words");
+  await expect(page.locator("#outline [data-word-count]")).toHaveText("64 words");
 
   await toStart(page);
   await outline.getByRole("button", { name: "Last one" }).click();
   await expect(editor(page).getByRole("heading", { name: "Last one" })).toBeInViewport();
   await page.keyboard.type("The ");
   await expect(outline.getByRole("button")).toHaveText(["First", "The Last one"]);
+});
+
+test("the list of text styles has quotes and code blocks too", async ({ page }) => {
+  const styles = page.locator(".ql-header");
+  const label = styles.locator(".ql-picker-label");
+  const pick = async (value) => {
+    await label.click();
+    await styles.locator(`.ql-picker-item${value ? `[data-value="${value}"]` : ":not([data-value])"}`).click();
+  };
+  await page.keyboard.type("Hello");
+  for (const [value, tag] of [["blockquote", "blockquote"], ["2", "h2"], ["code-block", ".ql-code-block"]]) {
+    await pick(value);
+    await expect(editor(page).locator(tag)).toHaveText("Hello");
+    await expect(label).toHaveAttribute("data-value", value);
+  }
+  await pick("");
+  await expect(editor(page).locator("p")).toHaveText("Hello");
+  await expect(label).not.toHaveAttribute("data-value");
+  await saved(page);
+  expect(await contents(page)).toEqual([{ insert: "Hello\n" }]);
 });

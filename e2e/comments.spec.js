@@ -16,7 +16,7 @@ const highlighted = (page) =>
 
 const send = async (page, text) => {
   await page.locator(".thread.active textarea").fill(text);
-  await page.locator(".thread.active").getByRole("button", { name: "Comment" }).click();
+  await page.locator(".thread.active").locator("form button").click();
   await expect(threads(page).filter({ hasText: text })).toBeVisible();
 };
 const comment = async (page, about, text) => {
@@ -34,6 +34,7 @@ test("people can discuss a piece of text", async ({ browser }) => {
   await expect.poll(() => highlighted(bob)).toBe("Friday");
 
   await threads(bob).click();
+  await expect(threads(bob).getByRole("button", { name: "Reply" })).toBeVisible();
   await send(bob, "Sure");
   await expect(threads(ann)).toContainText("Sure");
 

@@ -6,9 +6,14 @@
     <span aria-hidden="true">←</span> Back to editing
   </a>
   <h1 class="min-w-0 flex-1 truncate text-lg font-medium">
-    History of {Documents.display_title(@title)}
+    History of {@title}
   </h1>
-  <.form for={%{}} action={~p"/document/#{@id}/restore"} id="restore">
+  <.form
+    for={%{}}
+    action={~p"/document/#{@id}/restore"}
+    id="restore"
+    hidden={@history.operations == []}
+  >
     <input type="hidden" name="revision" />
     <input type="hidden" name="name" />
     <button class="cursor-pointer rounded-full bg-blue-600 px-4 py-1.5 font-medium text-white hover:bg-blue-700 disabled:cursor-default disabled:bg-slate-300 disabled:text-slate-700">
@@ -22,14 +27,23 @@
     <div id="editor" class="ql-snow"></div>
   </main>
   <aside aria-label="Versions" class="p-4 text-sm lg:sticky lg:top-20 lg:h-fit lg:p-0">
-    <label class="flex items-center gap-2 px-2 pb-3">
+    <p :if={@history.operations == []} class="px-2 text-slate-600">
+      Nothing has changed yet. Once someone edits the document, you can see every version here and go back to any of them.
+    </p>
+    <label
+      hidden={@history.operations == []}
+      class="flex items-center gap-2 px-2 pb-3 [&[hidden]]:hidden"
+    >
       <input id="show-authors" type="checkbox" /> Show who wrote what
     </label>
     <ul id="sessions" class="grid gap-1 lg:max-h-[70vh] lg:overflow-y-auto"></ul>
   </aside>
 </div>
 
-<div class="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-slate-50 px-4 py-3">
+<div
+  hidden={@history.operations == []}
+  class="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-slate-50 px-4 py-3 [&[hidden]]:hidden"
+>
   <button
     id="play"
     type="button"
@@ -37,14 +51,6 @@
   >
     Play
   </button>
-  <label class="text-sm">
-    <span class="sr-only">Speed</span>
-    <select id="speed" class="rounded-md border border-slate-400 px-2 py-1.5">
-      <option value="0.5">Half speed</option>
-      <option value="1" selected>Normal</option>
-      <option value="3">3× faster</option>
-    </select>
-  </label>
   <input
     id="position"
     type="range"

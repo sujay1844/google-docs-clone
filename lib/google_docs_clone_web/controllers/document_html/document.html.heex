@@ -58,10 +58,15 @@
   <div id="formatting" class="overflow-x-auto px-3 py-1.5 md:overflow-visible md:px-4">
     <div id="toolbar" role="toolbar" aria-label="Formatting">
       <span class="ql-formats">
-        <button class="ql-undo" type="button" aria-label="Undo" title="Undo">
+        <button class="ql-undo" type="button" aria-label="Undo" title="Undo (Ctrl/⌘ + Z)">
           <.icon path="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
         </button>
-        <button class="ql-redo" type="button" aria-label="Redo" title="Redo">
+        <button
+          class="ql-redo"
+          type="button"
+          aria-label="Redo"
+          title="Redo (Ctrl/⌘ + Shift + Z)"
+        >
           <.icon path="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />
         </button>
       </span>
@@ -69,21 +74,23 @@
         <select class="ql-header" aria-label="Text style">
           <option selected></option>
           <option :for={level <- 1..4} value={level}></option>
+          <option value="blockquote"></option>
+          <option value="code-block"></option>
         </select>
       </span>
       <span class="ql-formats">
         <button
-          :for={{format, label} <- inline_formats()}
+          :for={{format, label, key} <- inline_formats()}
           class={"ql-#{format}"}
           type="button"
           aria-label={label}
-          title={label}
+          title={if key, do: "#{label} (Ctrl/⌘ + #{key})", else: label}
         ></button>
         <select class="ql-color" aria-label="Text color"></select>
         <select class="ql-background" aria-label="Highlight color"></select>
       </span>
       <span class="ql-formats">
-        <button class="ql-link" type="button" aria-label="Link" title="Link"></button>
+        <button class="ql-link" type="button" aria-label="Link" title="Link (Ctrl/⌘ + K)"></button>
         <button class="ql-image" type="button" aria-label="Picture" title="Picture"></button>
         <button class="ql-table" type="button" aria-label="Table" title="Table"></button>
         <button class="ql-divider" type="button" aria-label="Divider" title="Divider">
@@ -122,8 +129,6 @@
         <select class="ql-align" aria-label="Alignment"></select>
       </span>
       <span class="ql-formats">
-        <button class="ql-blockquote" type="button" aria-label="Quote" title="Quote"></button>
-        <button class="ql-code-block" type="button" aria-label="Code block" title="Code block"></button>
         <button
           class="ql-clean"
           type="button"
@@ -189,6 +194,7 @@
     <h2 class="px-2 pb-1 font-medium">Outline</h2>
     <p class="px-2 text-slate-600">Headings you add will show up here.</p>
     <ul class="max-h-[70vh] overflow-y-auto"></ul>
+    <p data-word-count class="mt-3 border-t border-slate-300 px-2 pt-3 text-slate-600"></p>
   </nav>
   <main id="page" class="relative min-w-0 max-w-[51rem] print:max-w-none">
     <div class="min-h-[calc(100dvh-8rem)] bg-white px-5 py-6 md:min-h-[66rem] md:rounded-sm md:px-[6rem] md:py-[5.5rem] md:shadow-md print:min-h-0 print:p-0 print:shadow-none">
@@ -203,7 +209,10 @@
     >
       Comment
     </button>
-    <p id="word-count" class="px-5 py-3 text-right text-sm text-slate-600 md:px-0 print:hidden">
+    <p
+      data-word-count
+      class="px-5 py-3 text-right text-sm text-slate-600 md:px-0 lg:hidden print:hidden"
+    >
     </p>
   </main>
   <.comments />

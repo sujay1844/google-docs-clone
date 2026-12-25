@@ -126,6 +126,7 @@ const createCard = (thread) => {
   const input = form.querySelector("textarea");
   input.placeholder = thread.id === DRAFT ? "Write a comment" : "Reply";
   input.setAttribute("aria-label", input.placeholder);
+  form.querySelector("button").textContent = thread.id === DRAFT ? "Comment" : "Reply";
 
   card.addEventListener("click", () => activate(thread.id, true));
   card.addEventListener("focusin", () => activate(thread.id));
@@ -157,6 +158,7 @@ const renderThread = (thread) => {
   );
   const actions = card.querySelector("[data-actions]");
   actions.replaceChildren();
+  if (thread.id === DRAFT) actions.append(button("Cancel", () => remove(DRAFT)));
   if (thread.id !== DRAFT && (canEdit() || isMine(thread.comments[0]))) {
     const resolve = () => {
       if (!thread.resolved) activate(null);

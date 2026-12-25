@@ -71,7 +71,7 @@ test("documents can be downloaded and copied", async () => {
   await page.getByRole("button", { name: "Project plan" }).click();
   await saved(page);
   const path = new URL(page.url()).pathname;
-  for (const [format, start] of [["Word", "PK"], ["Markdown", "# Project plan"], ["Web page", "<!DOCTYPE html>"]]) {
+  for (const [format, start] of [["Word", "PK"], ["Markdown", "# Project plan"]]) {
     await page.getByLabel("Document menu").click();
     const downloading = page.waitForEvent("download");
     await page.getByRole("link", { name: `Download as ${format}` }).click();
@@ -97,7 +97,7 @@ test("only the document itself is printed", async () => {
   await saved(page);
   await page.emulateMedia({ media: "print" });
   await expect(editor(page)).toBeVisible();
-  for (const other of ["#toolbar", "#title", "#outline", "#word-count", "#comments"])
+  for (const other of ["#toolbar", "#title", "#outline", "[data-word-count]", "#comments"])
     await expect(page.locator(other)).toBeHidden();
 });
 

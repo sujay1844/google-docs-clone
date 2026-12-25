@@ -46,11 +46,11 @@ defmodule GoogleDocsCloneWeb.DocumentHTML do
 
   defp inline_formats do
     [
-      {"bold", "Bold"},
-      {"italic", "Italic"},
-      {"underline", "Underline"},
-      {"strike", "Strikethrough"},
-      {"code", "Code"}
+      {"bold", "Bold", "B"},
+      {"italic", "Italic", "I"},
+      {"underline", "Underline", "U"},
+      {"strike", "Strikethrough", nil},
+      {"code", "Code", nil}
     ]
   end
 

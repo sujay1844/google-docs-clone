@@ -141,8 +141,9 @@ defmodule GoogleDocsClone.Library do
         else: Markdown.plain(document.text)
 
     document
-    |> Map.take([:id, :title, :updated_at, :owner])
+    |> Map.take([:id, :updated_at, :owner])
     |> Map.merge(%{
+      title: Documents.display_title(document.title, document.text),
       owned?: is_struct(viewer, User) and document.owner_id == viewer.id,
       preview: preview,
       found: if(words != [], do: found(document.content, words))
