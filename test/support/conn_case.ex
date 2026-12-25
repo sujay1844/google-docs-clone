@@ -27,6 +27,7 @@ defmodule GoogleDocsCloneWeb.ConnCase do
       # Import conveniences for testing with connections
       import Plug.Conn
       import Phoenix.ConnTest
+      import GoogleDocsClone.DataCase, only: [document_fixture: 1, document_fixture: 2]
       import GoogleDocsCloneWeb.ConnCase
     end
   end

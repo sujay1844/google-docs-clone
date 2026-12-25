@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { editor, newPath, saved } = require("./helpers");
+const { editor, newDocument } = require("./helpers");
 
 const PHONE = { width: 375, height: 667 };
 test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
@@ -7,8 +7,7 @@ test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
 const pageWidth = (page) => page.evaluate(() => document.documentElement.scrollWidth);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(newPath());
-  await saved(page);
+  await newDocument(page);
 });
 
 test("the page fills a phone and the toolbar scrolls", async ({ page }) => {

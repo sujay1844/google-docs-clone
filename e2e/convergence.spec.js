@@ -48,7 +48,7 @@ const editRandomly = async ([seed, steps]) => {
 
 test("random edits by several people end up the same for everyone", async ({ browser }) => {
   test.setTimeout(20_000 + ROUNDS * 5_000);
-  const path = newPath();
+  const path = await newPath(browser);
   const sockets = new Map();
   const open = async () => {
     const page = await (await browser.newContext()).newPage();

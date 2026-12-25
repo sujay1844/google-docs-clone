@@ -10,7 +10,7 @@ const escape = (text) => text.replace(/[&"<]/g, (char) => `&#${char.charCodeAt(0
 
 const idToken = ({ email, name, nonce, client_id }) => {
   const now = Math.floor(Date.now() / 1000);
-  const claims = { iss: ISSUER, aud: client_id, sub: email, email, name, nonce, iat: now, exp: now + 60 };
+  const claims = { iss: ISSUER, aud: client_id, sub: email, email, email_verified: true, name, nonce, iat: now, exp: now + 60 };
   const content = `${encode({ alg: "RS256", kid: "test" })}.${encode(claims)}`;
   return `${content}.${sign("sha256", content, privateKey).toString("base64url")}`;
 };

@@ -1,0 +1,78 @@
+<dialog
+  id="share-dialog"
+  aria-labelledby="share-heading"
+  closedby="any"
+  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-xl p-6 shadow-2xl backdrop:bg-slate-900/40"
+>
+  <h2 id="share-heading" class="pb-4 text-xl font-semibold">Share this document</h2>
+
+  <%= if @role == "owner" do %>
+    <form id="share-form" class="flex flex-wrap gap-2">
+      <input
+        type="email"
+        name="email"
+        required
+        placeholder="name@example.com"
+        aria-label="Email address of the person to share with"
+        class="min-w-48 flex-1 rounded-md border border-slate-400 px-3 py-2"
+      />
+      <select
+        name="role"
+        aria-label="What they can do"
+        class="rounded-md border border-slate-400 px-2 py-2"
+      >
+        {role_options()}
+      </select>
+      <button class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+        Share
+      </button>
+    </form>
+    <p id="share-error" role="alert" class="min-h-6 pt-1 text-sm text-red-700"></p>
+
+    <h3 class="pt-2 font-medium">People with access</h3>
+    <p class="flex justify-between gap-4 py-2">
+      <span class="truncate">{@current_user.email}</span>
+      <span class="text-slate-600">Owner</span>
+    </p>
+    <ul id="members" class="max-h-60 overflow-y-auto"></ul>
+    <template id="member">
+      <li class="flex items-center justify-between gap-4 py-1">
+        <span class="truncate"></span>
+        <select class="rounded-md px-2 py-1 hover:bg-slate-100">
+          {role_options()}
+          <option value="">Remove</option>
+        </select>
+      </li>
+    </template>
+
+    <label for="link-role" class="block pt-4 pb-1 font-medium">Anyone with the link</label>
+    <select id="link-role" class="w-full rounded-md border border-slate-400 px-2 py-2">
+      <option value="">Can't open it, unless you added them above</option>
+      {role_options()}
+    </select>
+    <p class="pt-3 text-sm text-slate-600">
+      People you add don't get an email, so send them the link. They log in with Google to open it.
+    </p>
+  <% else %>
+    <p class="text-slate-700">
+      {if Sharing.can_edit?(@link_role),
+        do: "Anyone with the link can edit this document.",
+        else: "Only the owner can change who can open this document."}
+    </p>
+  <% end %>
+
+  <div class="flex justify-between gap-4 pt-6">
+    <button
+      id="copy-link"
+      type="button"
+      class="cursor-pointer rounded-md border border-slate-400 px-4 py-2 font-medium hover:bg-slate-100"
+    >
+      Copy link
+    </button>
+    <form method="dialog">
+      <button class="cursor-pointer rounded-md px-4 py-2 font-medium text-blue-700 hover:bg-slate-100">
+        Done
+      </button>
+    </form>
+  </div>
+</dialog>

@@ -4,12 +4,12 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
   import Ecto.Query
   import ExUnit.CaptureLog
 
-  alias GoogleDocsClone.{Accounts, DocumentServer, FakeGoogle, Repo}
+  alias GoogleDocsClone.{Accounts, FakeGoogle, Repo}
   alias GoogleDocsClone.Accounts.{User, UserToken}
   alias GoogleDocsCloneWeb.{Endpoint, UserAuth}
 
-  @ann %{"sub" => "1", "email" => "ann@example.com", "name" => "Ann"}
-  @bob %{"sub" => "2", "email" => "bob@example.com", "name" => "Bob"}
+  @ann %{"sub" => "1", "email" => "ann@example.com", "email_verified" => true, "name" => "Ann"}
+  @bob %{"sub" => "2", "email" => "bob@example.com", "email_verified" => true, "name" => "Bob"}
 
   describe "logging in" do
     test "creates an account the first time and updates it after that", %{conn: conn} do
@@ -54,7 +54,8 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
             {%{"aud" => "another-app"}, nil},
             {%{"iss" => "https://example.com"}, nil},
             {%{"exp" => in_an_hour - 7200}, nil},
-            {%{"nonce" => "from-another-login"}, nil}
+            {%{"nonce" => "from-another-login"}, nil},
+            {%{"email_verified" => false}, nil}
           ] do
         assert_fails(fn -> log_in(conn, Map.merge(@ann, claims), key) end)
       end
@@ -71,6 +72,13 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
       conn = get(conn, ~p"/auth/google/callback?code=code&state=x")
       assert redirected_to(conn) == ~p"/"
       refute get_session(conn, :user_token)
+    end
+
+    test "leads back to the document it was started from", %{conn: conn} do
+      put_env(:invite_code, "let-me-in")
+      conn = log_in(conn, @ann, nil, document: "a b")
+      assert redirected_to(conn) == ~p"/invite"
+      assert conn |> post(~p"/invite", code: "let-me-in") |> redirected_to() == "/document/a%20b"
     end
 
     test "can be cancelled", %{conn: conn} do
@@ -140,7 +148,7 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
   end
 
   test "documents opened in this browser are added to the account", %{conn: conn} do
-    for id <- ["a", "b", "c"], do: DocumentServer.set_title(id, "Title #{id}")
+    for id <- ["a", "b", "c"], do: document_fixture(id, title: "Title #{id}")
 
     log_in(conn) |> get(~p"/document/a")
 
@@ -161,8 +169,8 @@ defmodule GoogleDocsCloneWeb.UserControllerTest do
     assert redirected_to(conn) == ~p"/invite"
   end
 
-  defp log_in(conn, person \\ @ann, key \\ nil) do
-    conn = post(conn, ~p"/log-in")
+  defp log_in(conn, person \\ @ann, key \\ nil, params \\ []) do
+    conn = post(conn, ~p"/log-in", params)
     %{"state" => state, "nonce" => nonce} = conn |> redirected_to() |> query()
     claims = Map.put_new(person, "nonce", nonce)
     if key, do: FakeGoogle.respond_with(claims, key), else: FakeGoogle.respond_with(claims)

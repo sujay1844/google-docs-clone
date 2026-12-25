@@ -4,7 +4,7 @@ defmodule GoogleDocsClone.DocumentVisit do
   use Ecto.Schema
   import Ecto.Query
 
-  alias GoogleDocsClone.{Documents, Repo}
+  alias GoogleDocsClone.{Documents, Repo, Sharing}
 
   @primary_key false
   schema "document_visits" do
@@ -30,15 +30,16 @@ defmodule GoogleDocsClone.DocumentVisit do
     :ok
   end
 
-  @doc "The documents a user has opened, latest first and without their content."
+  @doc "The documents a user has opened and still can, latest first and without their content."
   def documents(user) do
-    Repo.all(
-      from v in __MODULE__,
-        join: d in Documents,
-        on: d.id == v.document_id,
-        where: v.user_id == ^user.id,
-        order_by: [desc: v.visited_at],
-        select: struct(d, [:id, :title, :updated_at])
+    from(d in Documents,
+      join: v in __MODULE__,
+      on: d.id == v.document_id,
+      where: v.user_id == ^user.id,
+      order_by: [desc: v.visited_at],
+      select: struct(d, [:id, :title, :updated_at])
     )
+    |> Sharing.visible(user)
+    |> Repo.all()
   end
 end

@@ -1,7 +1,6 @@
 const { test, expect } = require("@playwright/test");
-const { randomUUID } = require("crypto");
+const { newPath } = require("./helpers");
 
-const newPath = () => `/document/e2e-${randomUUID()}`;
 const title = (page) => page.getByLabel("Document title");
 const documents = (page) => page.locator("#documents li");
 
@@ -15,7 +14,7 @@ const open = async (browser, path, setUp = async () => {}) => {
 };
 
 test("a new title appears for everyone and is kept", async ({ browser }) => {
-  const path = newPath();
+  const path = await newPath(browser);
   const ann = await open(browser, path);
   const bob = await open(browser, path);
   await expect(ann).toHaveTitle("Untitled document - Google Docs Clone");
@@ -31,7 +30,7 @@ test("a new title appears for everyone and is kept", async ({ browser }) => {
 });
 
 test("someone else's rename does not interrupt typing", async ({ browser }) => {
-  const path = newPath();
+  const path = await newPath(browser);
   const ann = await open(browser, path);
   const bob = await open(browser, path);
 
@@ -44,7 +43,7 @@ test("someone else's rename does not interrupt typing", async ({ browser }) => {
 });
 
 test("titles converge when two people rename at once", async ({ browser }) => {
-  const path = newPath();
+  const path = await newPath(browser);
   const pages = [await open(browser, path), await open(browser, path)];
   await Promise.all([
     title(pages[0]).pressSequentially("First title", { delay: 40 }),
@@ -62,7 +61,7 @@ test("titles converge when two people rename at once", async ({ browser }) => {
 });
 
 test("a rename that arrives before ours is confirmed wins", async ({ browser }) => {
-  const path = newPath();
+  const path = await newPath(browser);
   let heldReplies = null;
   const ann = await open(browser, path, (page) =>
     page.routeWebSocket(/\/socket\/websocket/, (ws) => {
@@ -89,7 +88,7 @@ test("a title changed while disconnected is saved on reconnect", async ({ browse
   let socket;
   let online = true;
   let reconnect;
-  const path = newPath();
+  const path = await newPath(browser);
   const ann = await open(browser, path, (page) =>
     page.routeWebSocket(/\/socket\/websocket/, async (ws) => {
       if (!online) await new Promise((resolve) => (reconnect = resolve));

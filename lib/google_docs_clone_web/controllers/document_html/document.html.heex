@@ -3,6 +3,10 @@
     Your last change couldn't be saved, so editing is paused. Copy anything you need, then reload the page.
   </div>
 
+  <div id="no-access" role="alert" hidden class="bg-red-100 p-4 text-red-900">
+    You no longer have access to this document.
+  </div>
+
   <header class="flex items-center gap-3 px-3 pt-2 md:px-4">
     <a
       href={~p"/"}
@@ -24,12 +28,20 @@
         autocomplete="off"
         class="field-sizing-content max-w-full min-w-40 truncate rounded px-1.5 py-0.5 text-lg font-medium placeholder:text-slate-500 hover:bg-white focus:bg-white"
       />
+      <span id="view-only" hidden class="mx-1.5 rounded bg-slate-200 px-2 text-sm">View only</span>
       <span id="status" role="status" class="px-1.5 text-sm text-slate-600"></span>
     </div>
     <ul id="people" aria-label="People in this document" class="flex shrink-0 -space-x-1.5"></ul>
+    <button
+      id="share"
+      type="button"
+      class="shrink-0 cursor-pointer rounded-full bg-blue-600 px-4 py-1.5 font-medium text-white hover:bg-blue-700"
+    >
+      Share
+    </button>
   </header>
 
-  <div class="overflow-x-auto px-3 py-1.5 md:overflow-visible md:px-4">
+  <div id="formatting" class="overflow-x-auto px-3 py-1.5 md:overflow-visible md:px-4">
     <div id="toolbar" role="toolbar" aria-label="Formatting">
       <span class="ql-formats">
         <button class="ql-undo" type="button" aria-label="Undo" title="Undo">
@@ -143,11 +155,14 @@
   </main>
 </div>
 
+<.share_dialog role={@role} link_role={@link_role} current_user={@current_user} />
+
 <script>
   window.props = {
     document_id: "<%= @id %>",
     delta: "<%= @delta %>",
     revision: <%= @revision %>,
+    role: "<%= @role %>",
   };
 </script>
 <script defer phx-track-static type="text/javascript" src={~p"/assets/app.js"}>

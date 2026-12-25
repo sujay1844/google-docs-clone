@@ -1,4 +1,5 @@
 import Delta from "quill-delta";
+import { pauseEditing } from "./access";
 import { channel, join } from "./document_socket";
 import { quill } from "./editor";
 import { clientId } from "./identity";
@@ -92,8 +93,7 @@ join.receive("ok", () => {
 
 channel.on("error", ({ reason }) => {
   console.error("server rejected operation:", reason);
-  quill.disable();
-  document.getElementById("save-error").hidden = false;
+  pauseEditing();
 });
 
 // For the browser tests and debugging.

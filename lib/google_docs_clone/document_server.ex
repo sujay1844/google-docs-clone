@@ -66,6 +66,7 @@ defmodule GoogleDocsClone.DocumentServer do
 
   @spec snapshot(String.t()) ::
           {:ok, %{title: String.t(), delta: Delta.delta(), revision: non_neg_integer()}}
+          | {:error, :not_found}
   def snapshot(id) do
     with {:ok, _pid} <- ensure_started(id) do
       GenServer.call(via(id), :snapshot)
@@ -86,9 +87,13 @@ defmodule GoogleDocsClone.DocumentServer do
 
   @impl true
   def init(id) do
-    doc = id |> load_or_create() |> upgrade()
-    delta = Jason.decode!(doc.delta)
-    {:ok, %{id: id, title: doc.title, delta: delta, revision: doc.revision}, @idle_timeout}
+    if doc = Repo.get(Documents, id) do
+      doc = upgrade(doc)
+      state = %{id: id, title: doc.title, delta: Jason.decode!(doc.delta), revision: doc.revision}
+      {:ok, state, @idle_timeout}
+    else
+      {:stop, :not_found}
+    end
   end
 
   @impl true
@@ -166,17 +171,6 @@ defmodule GoogleDocsClone.DocumentServer do
   defp update_document(id, changes) do
     from(d in Documents, where: d.id == ^id)
     |> Repo.update_all(set: [updated_at: DateTime.utc_now(:second)] ++ changes)
-  end
-
-  defp load_or_create(id) do
-    case Repo.get(Documents, id) do
-      nil ->
-        empty = Jason.encode!(Markdown.plain(""))
-        Repo.insert!(%Documents{id: id, delta: empty, base: empty, content: "\n"})
-
-      doc ->
-        doc
-    end
   end
 
   # Documents used to be Markdown. Converting them is an edit like any other, so the

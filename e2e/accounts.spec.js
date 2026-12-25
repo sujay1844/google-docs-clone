@@ -1,26 +1,19 @@
 const { test, expect } = require("@playwright/test");
 const { randomUUID } = require("crypto");
+const { logIn, newDocument, newPath } = require("./helpers");
 
 const people = (page) => page.locator("#people li");
 const documents = (page) => page.locator("#documents li");
 const newPage = async (browser) => (await browser.newContext()).newPage();
 
-const logIn = async (page, name, email) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Continue with Google" }).click();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
-};
-
 test("the document list follows an account to another browser", async ({ browser }) => {
   const laptop = await newPage(browser);
-  await laptop.goto(`/document/e2e-${randomUUID()}`);
+  await newDocument(laptop);
   await expect(people(laptop)).toBeVisible();
   await laptop.getByLabel("Document title").fill("Before logging in");
   await laptop.getByLabel("Document title").press("Enter");
   const email = `${randomUUID()}@example.com`;
+  await laptop.goto("/");
   await logIn(laptop, "Ann", email);
   await expect(documents(laptop)).toContainText(["Before logging in"]);
 
@@ -34,7 +27,7 @@ test("the document list follows an account to another browser", async ({ browser
 });
 
 test("others see your account's name until you log out", async ({ browser }) => {
-  const path = `/document/e2e-${randomUUID()}`;
+  const path = await newPath(browser);
   const ann = await newPage(browser);
   await logIn(ann, "Ann <b>Lee</b>", `${randomUUID()}@example.com`);
   await ann.goto(path);

@@ -6,7 +6,9 @@ defmodule GoogleDocsCloneWeb.UserController do
   alias GoogleDocsClone.Accounts
   alias GoogleDocsCloneWeb.{GoogleLogin, UserAuth}
 
-  def log_in(conn, _params) do
+  def log_in(conn, params) do
+    conn = put_session(conn, :log_in_for_document, params["document"])
+
     case GoogleLogin.authorize_url(conn) do
       {:ok, %{url: url, session_params: session_params}} ->
         conn |> put_session(:google_login, session_params) |> redirect(external: url)

@@ -1,11 +1,10 @@
 const { test, expect } = require("@playwright/test");
-const { contents, createDocument, editor, newPath, open, paste, saved, toStart, typeAtStart } = require("./helpers");
+const { contents, createDocument, editor, newDocument, newPath, open, paste, saved, toStart, typeAtStart } = require("./helpers");
 
 const press = (page, name) => page.getByRole("toolbar", { name: "Formatting" }).getByRole("button", { name, exact: true }).click();
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(newPath());
-  await saved(page);
+  await newDocument(page);
   await editor(page).focus();
 });
 
@@ -109,7 +108,7 @@ test("pasting keeps supported formatting only", async ({ page }) => {
 });
 
 test("tables can be filled in together", async ({ browser }) => {
-  const path = newPath();
+  const path = await newPath(browser);
   const ann = await open(browser, path);
   await editor(ann).focus();
   await press(ann, "Table");
