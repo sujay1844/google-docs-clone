@@ -7,7 +7,7 @@
     You no longer have access to this document.
   </div>
 
-  <header class="flex items-center gap-3 px-3 pt-2 md:px-4">
+  <header class="flex items-center gap-1.5 px-3 pt-2 md:gap-3 md:px-4">
     <a
       href={~p"/"}
       aria-label="All documents"
@@ -24,12 +24,12 @@
         aria-label="Document title"
         maxlength="200"
         autocomplete="off"
-        class="field-sizing-content max-w-full min-w-40 truncate rounded px-1.5 py-0.5 text-lg font-medium placeholder:text-slate-500 hover:bg-white focus:bg-white"
+        class="field-sizing-content max-w-full min-w-0 truncate rounded px-1.5 py-0.5 text-lg font-medium placeholder:text-slate-500 hover:bg-white focus:bg-white md:min-w-40"
       />
       <span id="view-only" hidden class="mx-1.5 rounded bg-slate-200 px-2 text-sm">View only</span>
       <span id="status" role="status" class="px-1.5 text-sm text-slate-600"></span>
     </div>
-    <ul id="people" aria-label="People in this document" class="flex shrink-0 -space-x-1.5"></ul>
+    <ul id="people" aria-label="People in this document" class="flex shrink-0 gap-0.5"></ul>
     <a
       id="open-history"
       href={~p"/document/#{@id}/history"}
@@ -43,8 +43,12 @@
       id="open-comments"
       type="button"
       hidden
+      title="Comments"
       class="shrink-0 cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-blue-700 hover:bg-slate-200 xl:hidden"
-    ></button>
+    >
+      <span class="block size-5 md:hidden"><.icon path="M4 5h16v11H9l-5 4z" /></span>
+      <span data-label class="max-md:sr-only"></span>
+    </button>
     <.document_menu id={@id} role={@role} />
     <button
       id="share"
@@ -178,11 +182,13 @@
 </div>
 
 <p
-  id="image-message"
+  id="message"
   role="status"
-  hidden
+  hidden={!@flash["info"]}
+  data-once={@flash["info"] && "true"}
   class="fixed inset-x-0 bottom-6 z-30 mx-auto w-fit max-w-[90vw] rounded-lg bg-slate-900 px-4 py-2.5 text-white shadow-lg"
 >
+  {@flash["info"]}
 </p>
 
 <div class="grid grid-cols-[minmax(0,51rem)] justify-center print:block md:gap-8 md:px-4 md:py-6 lg:grid-cols-[13rem_minmax(0,51rem)] xl:grid-cols-[13rem_minmax(0,51rem)_18rem]">
@@ -192,13 +198,13 @@
     class="sticky top-32 hidden h-fit text-sm text-slate-700 lg:block print:hidden"
   >
     <h2 class="px-2 pb-1 font-medium">Outline</h2>
-    <p class="px-2 text-slate-600">Headings you add will show up here.</p>
+    <p class="px-2 text-slate-600">Headings will show up here.</p>
     <ul class="max-h-[70vh] overflow-y-auto"></ul>
     <p data-word-count class="mt-3 border-t border-slate-300 px-2 pt-3 text-slate-600"></p>
   </nav>
   <main id="page" class="relative min-w-0 max-w-[51rem] print:max-w-none">
-    <div class="min-h-[calc(100dvh-8rem)] bg-white px-5 py-6 md:min-h-[66rem] md:rounded-sm md:px-[6rem] md:py-[5.5rem] md:shadow-md print:min-h-0 print:p-0 print:shadow-none">
-      <div id="editor"></div>
+    <div class="bg-white md:rounded-sm md:shadow-md print:shadow-none">
+      <div id="editor" class="md:[&>.ql-editor]:min-h-[66rem]"></div>
     </div>
     <button
       id="add-comment"

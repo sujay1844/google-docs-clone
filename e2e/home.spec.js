@@ -97,7 +97,7 @@ test("only the document itself is printed", async () => {
   await saved(page);
   await page.emulateMedia({ media: "print" });
   await expect(editor(page)).toBeVisible();
-  for (const other of ["#toolbar", "#title", "#outline", "[data-word-count]", "#comments"])
+  for (const other of ["#toolbar", "#title", "#outline", "#page [data-word-count]", "#comments"])
     await expect(page.locator(other)).toBeHidden();
 });
 
@@ -111,11 +111,14 @@ test("documents in the trash are closed for everyone until they're restored", as
   await page.goto("/");
   await act(page, "Plan", "Move to trash");
   await expect(documents(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await act(page, "Plan", "Move to trash");
+  await expect(documents(page)).toHaveCount(0);
   await expect(bob.getByText("You no longer have access")).toBeVisible();
   await expect(editor(bob)).toHaveText("");
 
   await page.getByRole("link", { name: "Trash" }).click();
-  await act(page, "Plan", "Restore");
+  await page.getByRole("button", { name: "Restore" }).click();
   await expect(documents(page)).toContainText(["Plan"]);
   await bob.reload();
   await expect(editor(bob)).toHaveText("Secret");

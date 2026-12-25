@@ -53,6 +53,16 @@ test("groups edits that were made around the same time", () => {
   assert.deepEqual(sessions, [[0, 3, [0, 1]], [3, 4, [0]]]);
 });
 
+test("a big deletion starts a new group, so that the text before it is easy to go back to", () => {
+  const timeline = new Timeline({ ops: [{ insert: "\n" }] }, [
+    operation({ ops: [{ insert: "A long story about a dog" }] }, "Ann"),
+    operation({ ops: [{ delete: 1 }] }, "Ann"),
+    operation({ ops: [{ insert: "o" }, { delete: 23 }] }, "Ann"),
+    operation({ ops: [{ retain: 1 }, { insert: "ops" }] }, "Ann"),
+  ]);
+  assert.deepEqual(timeline.sessions().map(({ start, end, isLoss }) => [start, end, isLoss]), [[0, 2, false], [2, 4, true]]);
+});
+
 test("finds where an edit was made", () => {
   assert.equal(placeOf(new Delta().retain(3).insert("abc")), 6);
   assert.equal(placeOf(new Delta().retain(3).delete(2)), 3);

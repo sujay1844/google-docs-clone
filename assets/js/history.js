@@ -28,6 +28,7 @@ const moment = document.getElementById("moment");
 const showAuthors = document.getElementById("show-authors");
 const sessionList = document.getElementById("sessions");
 const restore = document.getElementById("restore");
+const latest = document.getElementById("latest");
 
 const time = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const authorName = (number) => timeline.authors[number] ?? "Someone";
@@ -49,7 +50,8 @@ const show = (next, { follow = false } = {}) => {
   moment.textContent = operation ? `${time.format(operation.at)}, ${authorName(operation.author)}` : "The beginning";
   slider.setAttribute("aria-valuetext", moment.textContent);
   restore.elements.revision.value = operation?.revision ?? timeline.operations[0]?.revision - 1;
-  restore.querySelector("button").disabled = position === timeline.length;
+  restore.hidden = position === timeline.length;
+  if (latest) latest.hidden = !restore.hidden;
   [...sessionList.querySelectorAll("button")].forEach((button) => {
     const { start, end } = button.session;
     button.setAttribute("aria-current", position > start && position <= end);
@@ -116,6 +118,7 @@ const renderSession = (session) => {
   const button = item.querySelector("button");
   button.session = session;
   item.querySelector("[data-when]").textContent = `${day.format(session.from)}, ${clock.formatRange(session.from, session.to)}`;
+  item.querySelector("[data-loss]").hidden = !session.isLoss;
   const people = [...session.authors].map((author) => {
     const person = document.createElement("span");
     person.className = "author-name";

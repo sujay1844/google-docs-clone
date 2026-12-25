@@ -82,7 +82,10 @@ defmodule GoogleDocsCloneWeb.DocumentController do
           else: %{name: String.slice(name, 0, 40)}
 
       :ok = DocumentServer.restore(id, String.to_integer(revision), author)
-      redirect(conn, to: ~p"/document/#{id}")
+
+      conn
+      |> put_flash(:info, "Went back to an older version. The newer one is still in the history.")
+      |> redirect(to: ~p"/document/#{id}")
     else
       no_access(conn, id)
     end
@@ -103,7 +106,7 @@ defmodule GoogleDocsCloneWeb.DocumentController do
   def trash(conn, %{"id" => id}) do
     as_owner(conn, id, fn ->
       Documents.trash(id)
-      redirect(conn, to: ~p"/")
+      conn |> put_flash(:trashed, id) |> redirect(to: ~p"/")
     end)
   end
 

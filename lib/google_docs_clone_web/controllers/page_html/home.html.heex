@@ -42,6 +42,18 @@
     That file couldn't be imported. It has to be a Markdown or text file of at most 1 MB.
   </p>
 
+  <div
+    :if={id = @flash["trashed"]}
+    role="status"
+    data-once
+    class="mt-4 flex items-center gap-4 rounded-lg bg-slate-900 px-4 py-2.5 text-white"
+  >
+    The document is in the trash.
+    <.form for={%{}} action={~p"/document/#{id}/trash"} method="delete">
+      <button class="cursor-pointer font-medium text-blue-300 hover:underline">Undo</button>
+    </.form>
+  </div>
+
   <section id="start" hidden={@search != "" or @view == "trash"} aria-labelledby="start-title">
     <h2 id="start-title" class="pt-6 pb-3 text-sm font-medium text-slate-600">
       Start something new
@@ -131,7 +143,7 @@
     >
       <li
         :for={document <- @list.documents}
-        class="relative flex flex-col rounded-xl border border-slate-300 bg-slate-50 hover:border-blue-500 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-blue-600"
+        class="relative flex flex-col rounded-xl border border-slate-300 bg-slate-50 has-[h2_a]:hover:border-blue-500 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-blue-600"
       >
         <div class="overflow-hidden rounded-t-xl border-b border-slate-200">
           <.thumbnail delta={document.preview} />
@@ -165,12 +177,19 @@
                                                                                                                                                                                          do:
                                                                                                                                                                                            " · #{document.owner}"}
             </p>
+            <.form
+              :if={@view == "trash"}
+              for={%{}}
+              action={~p"/document/#{document.id}/trash"}
+              method="delete"
+            >
+              <button class="cursor-pointer py-1 text-sm font-medium text-blue-700 hover:underline">
+                Restore
+              </button>
+            </.form>
           </div>
           <.menu label={"Actions for #{document.title}"}>
             <%= if @view == "trash" do %>
-              <.menu_action action={~p"/document/#{document.id}/trash"} method="delete">
-                Restore
-              </.menu_action>
               <.menu_action
                 action={~p"/document/#{document.id}"}
                 method="delete"

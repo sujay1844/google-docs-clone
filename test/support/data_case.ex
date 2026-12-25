@@ -31,7 +31,13 @@ defmodule GoogleDocsClone.DataCase do
   def document_fixture(id, fields \\ []) do
     empty = ~s({"ops": [{"insert": "\\n"}]})
 
-    %GoogleDocsClone.Documents{id: id, delta: empty, base: empty, link_role: "editor"}
+    %GoogleDocsClone.Documents{
+      id: id,
+      title: "Test",
+      delta: empty,
+      base: empty,
+      link_role: "editor"
+    }
     |> struct!(fields)
     |> GoogleDocsClone.Repo.insert!()
   end

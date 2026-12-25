@@ -26,7 +26,8 @@ const forgetOtherUser = async () => {
 if (isSecureContext && "serviceWorker" in navigator) {
   // The page that registers it for the first time was loaded without it.
   const isFirst = !navigator.serviceWorker.controller;
+  const showsMessage = document.querySelector("[data-once]");
   Promise.all([forgetOtherUser(), navigator.serviceWorker.register("/sw.js")])
-    .then(([isOther]) => (isFirst || isOther) && keepThisPage())
+    .then(([isOther]) => (isFirst || isOther || showsMessage) && keepThisPage())
     .catch((error) => console.warn("This page can't be opened offline:", error));
 }

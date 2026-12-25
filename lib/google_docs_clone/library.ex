@@ -37,6 +37,7 @@ defmodule GoogleDocsClone.Library do
     documents =
       viewer
       |> query(view)
+      |> without_unused()
       |> search(words)
       |> limit(@limit + 1)
       |> select([document: d, owner: o], %{
@@ -108,6 +109,21 @@ defmodule GoogleDocsClone.Library do
       order_by: position.key
     )
     |> Sharing.visible(nil)
+  end
+
+  # Leaves out documents that someone opened and left again without writing anything.
+  defp without_unused(query) do
+    edits = from o in "operations", where: o.document_id == parent_as(:document).id, select: 1
+
+    members =
+      from m in DocumentMember, where: m.document_id == parent_as(:document).id, select: 1
+
+    where(
+      query,
+      [document: d],
+      fragment("trim(?) != ''", d.title) or fragment("trim(?, char(10, 32)) != ''", d.content) or
+        exists(edits) or exists(members)
+    )
   end
 
   defp search(query, words) do

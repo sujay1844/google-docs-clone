@@ -154,7 +154,7 @@ test("undo leaves other people's edits alone", async ({ browser }) => {
 
 test("the outline lists headings and jumps to them", async ({ page }) => {
   const outline = page.getByRole("navigation", { name: "Outline" });
-  await expect(outline).toContainText("Headings you add");
+  await expect(outline).toContainText("Headings will show up here");
   await page.keyboard.type(`# First\n${"line\n".repeat(60)}## Last one\nEnd`);
   await expect(outline.getByRole("button")).toHaveText(["First", "Last one"]);
   await expect(page.locator("#outline [data-word-count]")).toHaveText("64 words");
@@ -184,4 +184,43 @@ test("the list of text styles has quotes and code blocks too", async ({ page }) 
   await expect(label).not.toHaveAttribute("data-value");
   await saved(page);
   expect(await contents(page)).toEqual([{ insert: "Hello\n" }]);
+});
+
+test("a new document is ready to type in, and so is the empty part of the page", async ({ page }) => {
+  await newDocument(page);
+  await page.keyboard.type("Hello");
+  await expect(editor(page)).toHaveText("Hello");
+
+  await page.getByLabel("Document title").click();
+  const { x, y, width, height } = await page.locator("#page > div").boundingBox();
+  await page.mouse.click(x + width / 2, y + Math.min(height, 500));
+  await page.keyboard.type(" there");
+  await expect(editor(page)).toHaveText("Hello there");
+
+  await page.getByLabel("Document title").press("Enter");
+  await page.keyboard.type("!");
+  await expect(editor(page)).toContainText("!");
+});
+
+test("links can be added with and without selected text", async ({ page }) => {
+  const box = page.locator(".ql-tooltip");
+  await press(page, "Link");
+  await box.getByRole("textbox").fill("example.com");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" map");
+  await expect(editor(page).locator("a")).toHaveText("example.com");
+  await expect(editor(page).locator("a")).toHaveAttribute("href", "https://example.com");
+
+  await page.evaluate(() => window.editor.setSelection(12, 3, "user"));
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(box.getByRole("textbox")).toHaveValue("");
+  // The whole box is there, also under the last line.
+  for (const part of [box.getByRole("textbox"), box.locator(".ql-action")]) {
+    const { x, y, width, height } = await part.boundingBox();
+    const isOnTop = ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest(".ql-tooltip"));
+    expect(await page.evaluate(isOnTop, [x + width / 2, y + height - 2])).toBe(true);
+  }
+  await page.keyboard.type("example.org/map");
+  await page.keyboard.press("Enter");
+  await expect(editor(page).getByRole("link", { name: "map" })).toHaveAttribute("href", "https://example.org/map");
 });

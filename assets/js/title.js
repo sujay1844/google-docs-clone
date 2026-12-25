@@ -51,6 +51,11 @@ input.addEventListener("input", () => {
   saveTimer = setTimeout(save, SAVE_DELAY_MS);
 });
 input.addEventListener("change", save);
+input.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  quill.focus();
+});
 channel.on("title", receiveTitle);
 
 // After every (re)join: catch up, then resend a title that wasn't confirmed.

@@ -164,3 +164,17 @@ test.describe("on a phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   });
 });
+
+test("a comment that isn't sent yet can be cancelled, and keeps its text until then", async ({ page }) => {
+  await newDocument(page);
+  await page.keyboard.type("Hello there");
+  await page.evaluate(() => window.editor.setSelection(0, 5, "user"));
+  await page.getByRole("button", { name: "Comment", exact: true }).first().click();
+  const text = page.getByLabel("Write a comment");
+  await text.fill("Not sure");
+  await text.press("Escape");
+  await expect(text).toBeVisible();
+  await expect(text).toHaveValue("Not sure");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".thread")).toHaveCount(0);
+});

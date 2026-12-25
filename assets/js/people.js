@@ -24,7 +24,7 @@ const renderPerson = ({ id, name, color }) => {
   label.textContent = id === clientId ? `${name} (you)` : name;
 
   const item = document.createElement("li");
-  item.className = "avatar";
+  item.className = `avatar ${id === clientId ? "max-md:hidden" : ""}`;
   item.style.backgroundColor = cssColor(color);
   item.dataset.initials = initials(name);
   item.title = label.textContent;

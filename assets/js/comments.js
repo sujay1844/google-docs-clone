@@ -200,13 +200,14 @@ const layOut = () => {
 const render = () => {
   const open = [...threads.values()].filter(({ id, resolved }) => id !== DRAFT && !resolved).length;
   const resolved = [...threads.values()].filter(({ resolved }) => resolved).length;
-  openButton.textContent = `Comments (${open})`;
+  openButton.querySelector("[data-label]").textContent = open ? `Comments (${open})` : "Comments";
   openButton.hidden = threads.size === 0;
   showResolved.parentElement.hidden = resolved === 0;
   document.getElementById("resolved-count").textContent = resolved;
   threads.forEach(renderThread);
   cards.forEach((card, id) => {
     card.classList.toggle("active", id === activeId);
+    card.classList.toggle("draft", id === DRAFT);
   });
   layOut();
   highlight();
@@ -266,6 +267,8 @@ quill.on("selection-change", (range, _old, source) => {
   });
   activate(hit?.id ?? null);
 });
+
+quill.on("text-change", () => (addButton.hidden ||= !quill.getSelection()?.length));
 
 addButton.addEventListener("mousedown", (event) => event.preventDefault()); // Keep the selection
 addButton.addEventListener("click", startDraft);
