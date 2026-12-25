@@ -2,7 +2,8 @@ defmodule GoogleDocsClone.Documents do
   use Ecto.Schema
   import Ecto.Query
 
-  alias GoogleDocsClone.{Markdown, Repo, Sharing}
+  alias GoogleDocsClone.{Delta, DocumentServer, Export, Markdown, Operations, Repo, Sharing}
+  alias GoogleDocsCloneWeb.Endpoint
 
   @primary_key {:id, :string, autogenerate: false}
   @derive {Phoenix.Param, key: :id}
@@ -21,33 +22,72 @@ defmodule GoogleDocsClone.Documents do
     field :owner_id, :id
     # What everyone who has the link can do, or nil when it takes more than the link.
     field :link_role, :string
+    # The start of `delta`, for the home page.
+    field :preview, :string
+    # Nobody can open documents in the trash. Only the owner still sees them there.
+    field :trashed_at, :utc_datetime
 
     timestamps(type: :utc_datetime)
   end
 
-  @doc "Creates an empty document. It's private, unless nobody owns it."
-  def create(user) do
-    empty = "" |> Markdown.plain() |> Jason.encode!()
+  @doc "Creates a document. It's private, unless nobody owns it."
+  def create(user, title \\ "", delta \\ Markdown.plain("")) do
+    json = Jason.encode!(delta)
 
     Repo.insert!(%__MODULE__{
       id: Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false),
-      delta: empty,
-      base: empty,
-      content: "\n",
+      title: String.slice(title, 0, 200),
+      delta: json,
+      base: json,
+      content: Delta.text(delta),
+      preview: preview(delta),
       owner_id: user && user.id,
       link_role: if(user, do: nil, else: "editor")
     })
   end
 
-  @doc "The documents with these ids that anyone can open, in the same order and without their content."
-  def list(ids) do
-    documents =
-      from(d in __MODULE__, where: d.id in ^ids, select: struct(d, [:id, :title, :updated_at]))
+  def copy(id, user) do
+    {:ok, %{title: title, delta: delta}} = DocumentServer.snapshot(id)
+    create(user, "Copy of #{display_title(title)}", delta)
+  end
+
+  def preview(delta), do: delta |> Export.preview() |> Jason.encode!()
+
+  @doc "Closes a document for everyone until its owner restores it."
+  def trash(id), do: set_trashed_at(id, DateTime.utc_now(:second))
+
+  def restore(id), do: set_trashed_at(id, nil)
+
+  defp set_trashed_at(id, time) do
+    Repo.update_all(from(d in __MODULE__, where: d.id == ^id), set: [trashed_at: time])
+    Endpoint.broadcast("document:" <> id, "access_changed", %{})
+    :ok
+  end
+
+  @doc "Deletes a document that is in the trash, with its history and comments, for good."
+  def delete(id) do
+    trashed = from d in __MODULE__, where: d.id == ^id and not is_nil(d.trashed_at)
+
+    if Repo.exists?(trashed) do
+      DocumentServer.stop(id)
+
+      Repo.transaction(fn ->
+        Repo.delete_all(from o in Operations, where: o.document_id == ^id)
+        Repo.delete_all(trashed)
+      end)
+    end
+
+    :ok
+  end
+
+  @doc "Those of these ids that belong to documents anyone can open, in the same order."
+  def existing(ids) do
+    found =
+      from(d in __MODULE__, where: d.id in ^ids, select: d.id)
       |> Sharing.visible(nil)
       |> Repo.all()
-      |> Map.new(&{&1.id, &1})
 
-    for id <- ids, document = documents[id], do: document
+    Enum.filter(ids, &(&1 in found))
   end
 
   def display_title(title) do

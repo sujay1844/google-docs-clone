@@ -116,9 +116,14 @@ defmodule GoogleDocsClone.Markdown do
 
   defp inline(nodes, format, line), do: Enum.map(nodes, &inline_node(&1, format, line))
 
-  # A single line break doesn't mean anything in Markdown.
-  defp inline_node(text, format, _line) when is_binary(text),
-    do: text |> String.replace(~r/\s*\n\s*/, " ") |> insert(format)
+  # A single line break doesn't mean anything in Markdown. The parser leaves some
+  # characters escaped.
+  defp inline_node(text, format, _line) when is_binary(text) do
+    text
+    |> String.replace(~r/\s*\n\s*/, " ")
+    |> String.replace(~r/\\([<~|])/, "\\1")
+    |> insert(format)
+  end
 
   defp inline_node({"br", _, _, _}, _format, line), do: insert("\n", line)
 

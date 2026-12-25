@@ -27,7 +27,10 @@ defmodule GoogleDocsClone.Sharing do
     email = email(user)
     shared = from m in DocumentMember, where: m.email == ^email, select: m.document_id
     open = dynamic([d], not is_nil(d.link_role) or d.id in subquery(shared))
-    where(query, ^if(user, do: dynamic([d], d.owner_id == ^user.id or ^open), else: open))
+
+    query
+    |> where([d], is_nil(d.trashed_at))
+    |> where(^if(user, do: dynamic([d], d.owner_id == ^user.id or ^open), else: open))
   end
 
   @doc "What the owner sees when sharing a document."
@@ -86,9 +89,15 @@ defmodule GoogleDocsClone.Sharing do
     from d in Documents,
       left_join: m in DocumentMember,
       on: m.document_id == d.id and m.email == ^email(user),
-      where: d.id == ^document_id,
+      where: d.id == ^document_id and is_nil(d.trashed_at),
       select: {d.owner_id, d.link_role, m.role}
   end
+
+  @doc "Whether a user owns a document, also when it's in the trash."
+  def owner?(_document_id, nil), do: false
+
+  def owner?(document_id, user),
+    do: Repo.exists?(from d in Documents, where: d.id == ^document_id and d.owner_id == ^user.id)
 
   defp highest_role(nil, _user), do: nil
   defp highest_role({owner_id, _, _}, %{id: owner_id}), do: "owner"

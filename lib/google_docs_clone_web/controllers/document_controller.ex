@@ -1,15 +1,39 @@
 defmodule GoogleDocsCloneWeb.DocumentController do
   use GoogleDocsCloneWeb, :controller
-  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit, Sharing}
+
+  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit, Export}
+  alias GoogleDocsClone.{Markdown, Sharing, Templates}
   alias GoogleDocsCloneWeb.GoogleLogin
 
   # Without an account, the list lives in the session cookie, which browsers limit to 4 KB.
   @max_recent 50
   @max_recent_id_bytes 40
+  @max_import_bytes 1_000_000
 
-  def create(conn, _params) do
-    redirect(conn, to: ~p"/document/#{Documents.create(conn.assigns.current_user)}")
+  def create(conn, %{"from" => id}) do
+    user = conn.assigns.current_user
+    if Sharing.role(id, user), do: open(conn, Documents.copy(id, user)), else: no_access(conn, id)
   end
+
+  def create(conn, %{"file" => %Plug.Upload{path: path, filename: name}}) do
+    with %{size: size} when size <= @max_import_bytes <- File.stat!(path),
+         text = File.read!(path),
+         true <- String.valid?(text) and not String.contains?(text, "\0") do
+      extension = Path.extname(name)
+      convert = if extension == ".txt", do: &Markdown.plain/1, else: &Markdown.to_delta/1
+      title = Path.basename(name, extension)
+      open(conn, Documents.create(conn.assigns.current_user, title, convert.(text)))
+    else
+      _ -> redirect(conn, to: ~p"/?import=failed")
+    end
+  end
+
+  def create(conn, params) do
+    template = Templates.get(params["template"]) || %{title: "", delta: Markdown.plain("")}
+    open(conn, Documents.create(conn.assigns.current_user, template.title, template.delta))
+  end
+
+  defp open(conn, document), do: redirect(conn, to: ~p"/document/#{document}")
 
   def show(conn, %{"id" => id}) do
     case Sharing.role(id, conn.assigns.current_user) do
@@ -49,6 +73,54 @@ defmodule GoogleDocsCloneWeb.DocumentController do
       no_access(conn, id)
     end
   end
+
+  def export(conn, %{"id" => id, "format" => format}) do
+    with role when role != nil <- Sharing.role(id, conn.assigns.current_user),
+         {:ok, %{title: title, delta: delta}} <- DocumentServer.snapshot(id),
+         %{} = file <- title |> Documents.display_title() |> Export.file(delta, format) do
+      content = {:binary, IO.iodata_to_binary(file.content)}
+      send_download(conn, content, filename: file.name, content_type: file.type)
+    else
+      _ -> no_access(conn, id)
+    end
+  end
+
+  def trash(conn, %{"id" => id}) do
+    as_owner(conn, id, fn ->
+      Documents.trash(id)
+      redirect(conn, to: ~p"/")
+    end)
+  end
+
+  def restore_from_trash(conn, %{"id" => id}) do
+    as_owner(conn, id, fn ->
+      Documents.restore(id)
+      redirect(conn, to: ~p"/")
+    end)
+  end
+
+  def delete(conn, %{"id" => id}) do
+    as_owner(conn, id, fn ->
+      Documents.delete(id)
+      redirect(conn, to: ~p"/?view=trash")
+    end)
+  end
+
+  # Takes a document off this person's list.
+  def forget(%{assigns: %{current_user: nil}} = conn, %{"id" => id}) do
+    recent = conn |> get_session(:recent_documents, []) |> List.delete(id)
+    conn |> put_session(:recent_documents, recent) |> redirect(to: ~p"/")
+  end
+
+  def forget(conn, %{"id" => id}) do
+    user = conn.assigns.current_user
+    if Sharing.role(id, user), do: DocumentVisit.hide(user, id)
+    redirect(conn, to: ~p"/")
+  end
+
+  defp as_owner(conn, id, action),
+    do:
+      if(Sharing.owner?(id, conn.assigns.current_user), do: action.(), else: no_access(conn, id))
 
   defp can_edit?(conn, id),
     do: id |> Sharing.role(conn.assigns.current_user) |> Sharing.can_edit?()

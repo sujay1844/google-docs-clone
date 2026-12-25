@@ -9,8 +9,8 @@ defmodule GoogleDocsCloneWeb.UserAuth do
 
   @doc "Logs the user in, back at the document they came from, and adds the documents opened in this browser to their list."
   def log_in_user(conn, user) do
-    documents = conn |> get_session(:recent_documents, []) |> Documents.list()
-    DocumentVisit.record(user, Enum.map(documents, & &1.id))
+    documents = conn |> get_session(:recent_documents, []) |> Documents.existing()
+    DocumentVisit.record(user, documents)
     document = get_session(conn, :log_in_for_document)
 
     conn

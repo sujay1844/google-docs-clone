@@ -40,6 +40,11 @@ defmodule GoogleDocsCloneWeb.Router do
     get "/:id", DocumentController, :show
     get "/:id/history", DocumentController, :history
     post "/:id/restore", DocumentController, :restore
+    get "/:id/export/:format", DocumentController, :export
+    post "/:id/trash", DocumentController, :trash
+    delete "/:id/trash", DocumentController, :restore_from_trash
+    delete "/:id", DocumentController, :delete
+    delete "/:id/visit", DocumentController, :forget
   end
 
   # Other scopes may use custom stacks.

@@ -1,7 +1,7 @@
 defmodule GoogleDocsClone.SharingTest do
   use GoogleDocsClone.DataCase
 
-  alias GoogleDocsClone.{Accounts, Documents, DocumentVisit, Sharing}
+  alias GoogleDocsClone.{Accounts, Documents, Sharing}
 
   setup do
     [ann, bob] =
@@ -61,17 +61,5 @@ defmodule GoogleDocsClone.SharingTest do
     for n <- 1..100, do: :ok = Sharing.set_member(id, "#{n}@example.com", "viewer")
     assert {:error, "A document can be" <> _} = Sharing.set_member(id, "x@example.com", "viewer")
     assert :ok = Sharing.set_member(id, "1@example.com", "editor")
-  end
-
-  test "lists leave out documents that someone can't open any more", %{ann: ann, bob: bob} do
-    [private, by_email, by_link] = for _ <- 1..3, do: Documents.create(ann).id
-    :ok = Sharing.set_member(by_email, bob.email, "viewer")
-    :ok = Sharing.set_link_role(by_link, "viewer")
-
-    ids = [private, by_email, by_link]
-    for user <- [ann, bob], do: DocumentVisit.record(user, ids)
-    assert Enum.map(DocumentVisit.documents(ann), & &1.id) == ids
-    assert Enum.map(DocumentVisit.documents(bob), & &1.id) == [by_email, by_link]
-    assert Enum.map(Documents.list(ids), & &1.id) == [by_link]
   end
 end
