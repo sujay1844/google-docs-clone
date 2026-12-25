@@ -2,7 +2,7 @@ import { actions } from "./actions.js";
 import { copyFromMenu } from "./clipboard.js";
 import { store, ui } from "./canvas.js";
 import { h } from "./dom.js";
-import { startRenaming } from "./layers.js";
+import { addAndNamePage, startRenaming } from "./layers.js";
 import { onMenu } from "./pointer.js";
 import { isFlow, layoutOf } from "./style.js";
 import { isPage } from "./tree.js";
@@ -49,7 +49,7 @@ const items = () => {
     selected.length === 0 && [
       ["Select everything", actions.selectAll, "Ctrl+A"],
       ["Show everything", actions.showAll, "Shift+1"],
-      ["Add page", actions.addPage],
+      ["Add page", addAndNamePage],
     ],
   ]
     .map((group) => (group || []).filter(Boolean))

@@ -1,8 +1,13 @@
-import { setUi, store, view } from "./canvas.js";
+import { rectOf, setUi, store, view } from "./canvas.js";
 import { textChange } from "./change.js";
 import { remove, setValues } from "./edits.js";
+import { width } from "./geometry.js";
+import { layoutOf } from "./style.js";
 import { transformRange } from "../sync.js";
 import Delta from "quill-delta";
+
+const EDGE = 24;
+const MIN_ROOM = 100;
 
 // Typing in a text where it is on the canvas. The browser does the typing, and this makes
 // changes of it. The other way around, it shows what others type without losing the caret.
@@ -38,6 +43,17 @@ const save = (text) => {
   const change = node.instance ? setValues(node, { text }) : { [node.id]: { text: textChange(before, text) } };
   store.commit(change, { group: current.group, joins: !current.hasTyped });
   current.hasTyped = true;
+  if (current.wraps) wrapAtEdge();
+};
+
+// A new text is as wide as its words, until it gets to the edge of its frame.
+const wrapAtEdge = () => {
+  const { id, group } = current;
+  const { layer, parent } = store.node(id);
+  if (layer.sw !== "hug" || !parent || layoutOf(parent.layer) !== "free") return;
+  const box = rectOf(id);
+  const room = Math.round(rectOf(parent.id).right - EDGE - box.left);
+  if (room >= MIN_ROOM && width(box) > room) store.commit({ [id]: { set: { sw: null, w: room } } }, { group, joins: true });
 };
 
 const replaceSelection = (inserted) => {
@@ -93,11 +109,11 @@ const LISTENERS = {
   blur: onBlur,
 };
 
-export const startTyping = (id, { group = `text-${id}-${Date.now()}`, at = null } = {}) => {
+export const startTyping = (id, { group = `text-${id}-${Date.now()}`, at = null, wraps = false } = {}) => {
   stopTyping();
   const element = view.elementOf(id);
   if (!element || !store.node(id)) return;
-  current = { id, element, group, isComposing: false, hasTyped: false };
+  current = { id, element, group, isComposing: false, hasTyped: false, wraps };
   view.editing = element;
   element.contentEditable = "plaintext-only";
   element.dataset.typing = "true";

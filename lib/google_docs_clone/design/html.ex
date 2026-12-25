@@ -57,9 +57,9 @@ defmodule GoogleDocsClone.Design.HTML do
     tag(layer["tag"] || "p", attributes, text)
   end
 
-  defp element(%{layer: %{"type" => "image"} = layer}, attributes, link, _href) do
-    source = if layer["image"], do: [{"src", layer["image"]}], else: []
-    image = [{"alt", layer["alt"] || ""}, {"loading", "lazy"} | source]
+  # Without a picture yet, it's a box like others.
+  defp element(%{layer: %{"type" => "image", "image" => source} = layer}, attributes, link, _href) do
+    image = [{"alt", layer["alt"] || ""}, {"loading", "lazy"}, {"src", source}]
 
     if link == [],
       do: ["<img", attributes(attributes ++ image), ">"],

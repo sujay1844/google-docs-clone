@@ -57,7 +57,7 @@ export class LayerView {
 
   show(node, place, order) {
     const { id, layer } = node;
-    const isImage = layer.type === "image";
+    const isImage = layer.type === "image" && Boolean(layer.image); // Otherwise it's a place for one
     let shown = this.shown.get(id);
     if (shown && (shown.element.tagName === "IMG") !== isImage) {
       shown.element.remove();
@@ -78,9 +78,7 @@ export class LayerView {
     if (shown.classes !== classes) element.className = shown.classes = classes;
     if (layer.type === "text" && element !== this.editing) setText(element, layer.text ?? "");
     if (isImage && shown.image !== layer.image) {
-      if (layer.image) element.src = layer.image;
-      else element.removeAttribute("src");
-      shown.image = layer.image;
+      element.src = shown.image = layer.image;
     }
     if (isImage) element.alt = layer.alt ?? "";
     shown.node = node;

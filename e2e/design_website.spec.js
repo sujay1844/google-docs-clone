@@ -63,7 +63,7 @@ test("a published page looks the way it does in the editor", async ({ page, brow
   }
   await visitor.setViewportSize(PHONE);
   const [title, picture] = await visitor.evaluate(() =>
-    [document.querySelector("h1"), document.querySelector(".layer.rect")].map((element) => element.getBoundingClientRect().toJSON()));
+    [document.querySelector("h1"), document.querySelector(".layer.image")].map((element) => element.getBoundingClientRect().toJSON()));
   expect(picture.top).toBeGreaterThan(title.bottom);
   expect(picture.width).toBeGreaterThan(300);
 });
@@ -93,7 +93,6 @@ test("links go to other pages, in the preview and on the website", async ({ page
   await add(page, { go: { type: "text", parent: "page", x: 100, y: 100, w: 300, text: "About us", size: 32 } });
   await page.getByRole("button", { name: "Add page" }).click();
   const [about] = await selection(page);
-  await row(page, "Page 2").dblclick();
   await page.keyboard.type("About");
   await page.keyboard.press("Enter");
   await add(page, { us: { type: "text", parent: about, x: 100, y: 100, w: 300, text: "This is us" } });
@@ -124,6 +123,7 @@ test("links go to other pages, in the preview and on the website", async ({ page
   await expect(visitor.getByText("Hi!")).toHaveCount(0);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.locator("#site-state")).toContainText("You changed the design since then");
+  await expect(page.locator("#site-pages")).toHaveText("Pages: Home, About");
   await page.getByRole("button", { name: "Publish changes" }).click();
   await expect(page.locator("#site-state")).toContainText("latest version");
   await visitor.reload();

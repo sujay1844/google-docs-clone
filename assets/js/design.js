@@ -21,7 +21,7 @@ import "./design/shortcuts";
 import { cancelGesture } from "./design/pointer";
 import { composing, stopTyping } from "./design/text_editing";
 
-const editingTools = document.querySelectorAll("#tools [data-tool]:not([data-tool=select], [data-tool=comment]), #add-picture, #open-insert");
+const editingTools = document.querySelectorAll("#tools [data-tool]:not([data-tool=select], [data-tool=comment]), #add-picture, #open-insert, #steps");
 const root = document.getElementById("design");
 
 watchAccess(({ role, canEdit, isEnabled }) => {
@@ -64,7 +64,7 @@ const before = JSON.parse(sessionStorage.getItem(key) ?? "null");
 if (before) {
   Object.assign(stage, before);
   stage.changed();
-} else document.fonts.ready.then(actions.showAll);
+} else document.fonts.ready.then(actions.showStart);
 addEventListener("pagehide", () => {
   const { x, y, zoom } = stage;
   sessionStorage.setItem(key, JSON.stringify({ x, y, zoom }));
@@ -90,9 +90,22 @@ stage.watch(() => (zoom.querySelector("[data-zoom=all]").textContent = `${Math.r
 stage.changed();
 zoom.addEventListener("click", ({ target }) => {
   const how = target.closest("button")?.dataset.zoom;
+  document.activeElement.blur();
   if (how === "in") stage.zoomTo(stage.zoom * 1.25);
   else if (how === "out") stage.zoomTo(stage.zoom / 1.25);
   else if (how === "all") actions.showAll();
+});
+
+const [undo, redo] = ["undo", "redo"].map((name) => document.getElementById(name));
+[[undo, actions.undo], [redo, actions.redo]].forEach(([button, action]) =>
+  button.addEventListener("click", () => {
+    action();
+    button.blur();
+  }),
+);
+store.watch(() => {
+  undo.disabled = store.undos.length === 0;
+  redo.disabled = store.redos.length === 0;
 });
 
 // On a small screen, the panels open over the canvas.

@@ -239,6 +239,13 @@ export const partsIn = (copies) =>
 
 /// Frames around layers
 
+// Text in the middle, such as on a button, stays there when its words change.
+const centering = (layer, inner, outer) => {
+  if (layer.type !== "text" || layer.sw !== "hug") return {};
+  const isCentered = (size, start, end) => size(outer) - size(inner) > 2 && Math.abs(outer[start] + outer[end] - inner[start] - inner[end]) < 2.5;
+  return { ...(isCentered(width, "left", "right") && { px: "center" }), ...(isCentered(height, "top", "bottom") && { py: "center" }) };
+};
+
 export const group = (tree, nodes, rectOf, values = {}) => {
   const ordered = inTreeOrder(tree, highest(nodes));
   const last = ordered.at(-1);
@@ -259,15 +266,17 @@ export const group = (tree, nodes, rectOf, values = {}) => {
     ...values,
   };
   const orders = placesBetween(null, null, ordered.length);
-  const moves = ordered.map((node, i) =>
-    setValues(node, {
+  const moves = ordered.map((node, i) => {
+    const pins = centering(node.layer, boxes[i], box);
+    return setValues(node, {
       ...unpinned(node.layer),
       ...fixedSize(node, boxes[i]),
-      ...valuesAt({}, boxes[i], box),
+      ...valuesAt(pins, boxes[i], box),
+      ...pins,
       parent: id,
       order: orders[i],
-    }),
-  );
+    });
+  });
   return { change: composeAll([{ [id]: { new: layer } }, ...moves]), id };
 };
 

@@ -127,6 +127,8 @@ export const buildTree = (design) => {
 
 // The frames on the canvas are the pages of a website, except for the parts.
 export const isPage = (node) => !node.parent && node.layer.type === "frame" && !node.of && !node.layer.part;
+// The pages of the website
+export const pagesOf = (tree) => tree.roots.filter((node) => isPage(node) && !node.layer.hidden);
 
 export const ancestors = (node) => {
   const result = [];

@@ -107,7 +107,7 @@
    "title": "Opening",
    "layer": {
     "type": "frame",
-    "name": "Hero",
+    "name": "Opening",
     "layout": "row",
     "sw": "fill",
     "sh": "hug",
@@ -218,7 +218,7 @@
       "gap": 24
      },
      {
-      "type": "rect",
+      "type": "image",
       "name": "Picture",
       "fill": "#818cf8",
       "gradient": "#f0abfc",
@@ -235,7 +235,7 @@
    "title": "Three features",
    "layer": {
     "type": "frame",
-    "name": "Features",
+    "name": "Three features",
     "layout": "column",
     "sw": "fill",
     "sh": "hug",
@@ -429,7 +429,7 @@
     "stack": "tablet",
     "children": [
      {
-      "type": "rect",
+      "type": "image",
       "name": "Picture",
       "fill": "#38bdf8",
       "gradient": "#4f46e5",
@@ -507,7 +507,7 @@
    "title": "Quote",
    "layer": {
     "type": "frame",
-    "name": "Review",
+    "name": "Quote",
     "layout": "column",
     "sw": "fill",
     "sh": "hug",
@@ -989,7 +989,7 @@
     "clip": true,
     "children": [
      {
-      "type": "rect",
+      "type": "image",
       "name": "Picture",
       "fill": "#fbbf24",
       "gradient": "#f472b6",

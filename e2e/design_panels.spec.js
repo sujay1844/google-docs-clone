@@ -267,7 +267,7 @@ test("inserts sections that make a page of an empty one", async ({ page }) => {
   await insert("Footer");
   await insert("Opening"); // After the selected one
   const names = await page.evaluate(() => window.design.store.node("page").children.map(({ layer }) => layer.name));
-  expect(names).toEqual(["Header", "Footer", "Hero"]);
+  expect(names).toEqual(["Header", "Footer", "Opening"]);
   expect((await layers(page)).page).toMatchObject({ layout: "column", sh: "hug" });
   await insert("Card");
   expect((await named(page, "Card")).parent).toBeTruthy();
@@ -350,7 +350,7 @@ test("a copy can lose what its part has, and get it back", async ({ page }) => {
   await setting(page, "Round corners").fill("0");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Remove fill" }).click();
-  await setting(page, "W").fill("400");
+  await setting(page, "Width").fill("400");
   await page.keyboard.press("Enter");
   const look = (id) => page.locator(`#world [data-id=${id}]`).evaluate((element) => {
     const { borderRadius, backgroundColor } = getComputedStyle(element);
@@ -404,7 +404,7 @@ test("an upload is for the picture that was selected when it started", async ({ 
     await route.continue();
   });
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Use another picture" }).click();
+  await page.getByRole("button", { name: "Choose a picture" }).click();
   await (await chooser).setFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(PIXEL, "base64") });
   await clickAt(page, 150, 350);
   go();

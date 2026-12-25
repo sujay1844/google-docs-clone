@@ -22,7 +22,8 @@ const ICONS = {
   rect: "M4 6h16v12H4z",
   ellipse: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4",
-  part: "m12 3 9 9-9 9-9-9z",
+  part: "m12 2 4 4-4 4-4-4zM6 8l4 4-4 4-4-4zM18 8l4 4-4 4-4-4zM12 14l4 4-4 4-4-4z",
+  copy: "m12 3 9 9-9 9-9-9z",
 };
 const EYE = "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z";
 const EYE_OFF = "M4 4l16 16M9.5 5.4A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3 3.6M6 7.5A17 17 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4-.9";
@@ -37,7 +38,8 @@ let isFirst = true;
 
 const inListOrder = (node) => (isFlow(layoutOf(node.layer)) ? node.children : node.children.toReversed());
 const iconOf = (node) => {
-  if (node.of || node.layer.part) return ICONS.part;
+  if (node.of) return ICONS.copy;
+  if (node.layer.part) return ICONS.part;
   if (isPage(node)) return ICONS.page;
   const layout = layoutOf(node.layer);
   return ICONS[isFlow(layout) ? layout : node.layer.type];
@@ -284,7 +286,11 @@ list.addEventListener("keydown", (event) => {
   event.preventDefault();
 });
 
-addPage.addEventListener("click", () => actions.addPage());
+export const addAndNamePage = () => {
+  actions.addPage();
+  startRenaming(store.selection[0]);
+};
+addPage.addEventListener("click", addAndNamePage);
 
 let frame = null;
 const renderSoon = () => {

@@ -1,8 +1,12 @@
+import { store } from "./canvas.js";
+import { nameOf } from "./edits.js";
+import { pagesOf } from "./tree.js";
 import { channel } from "../document_socket.js";
 
 const dialog = document.getElementById("publish");
 const link = document.getElementById("site-link");
 const state = document.getElementById("site-state");
+const pages = document.getElementById("site-pages");
 const error = document.getElementById("publish-error");
 const publish = document.getElementById("publish-now");
 const unpublish = document.getElementById("unpublish");
@@ -19,6 +23,8 @@ const render = () => {
   }
   const isLatest = site.path && site.revision === session.sync.revision && session.sync.saved;
   state.textContent = !site.path ? "" : isLatest ? "This is the latest version." : `Published ${time.format(new Date(site.at))}. You changed the design since then.`;
+  const names = pagesOf(store.tree).map(nameOf);
+  pages.textContent = names.length === 0 ? "" : `${names.length === 1 ? "Page" : "Pages"}: ${names.join(", ")}`;
   publish.textContent = site.path ? "Publish changes" : "Publish";
   publish.disabled = Boolean(isLatest);
 };

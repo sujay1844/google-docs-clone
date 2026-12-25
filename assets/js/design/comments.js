@@ -8,6 +8,7 @@ import { createCards, DRAFT } from "../thread_cards.js";
 // moved or gets another size.
 
 const popover = document.getElementById("comment-popover");
+const showResolved = document.getElementById("show-resolved");
 const threads = new Map();
 let activeId = null;
 
@@ -26,7 +27,13 @@ const placeOf = ({ layer, x, y }) => {
   return box && { x: box.left + x * width(box), y: box.top + y * height(box) };
 };
 
-const isShown = (thread) => !thread.resolved || thread.id === activeId;
+const isShown = (thread) => !thread.resolved || thread.id === activeId || showResolved.getAttribute("aria-pressed") === "true";
+showResolved.addEventListener("click", () => {
+  const isOn = showResolved.getAttribute("aria-pressed") === "true";
+  showResolved.setAttribute("aria-pressed", String(!isOn));
+  showResolved.textContent = isOn ? "Show resolved comments" : "Hide resolved comments";
+  redraw();
+});
 
 drawExtra(() => {
   const pins = [...threads.values()]
@@ -65,6 +72,7 @@ const placePopover = () => {
 const render = () => {
   const thread = threads.get(activeId);
   threads.forEach(renderThread);
+  showResolved.hidden = ![...threads.values()].some(({ resolved }) => resolved);
   const card = thread && cards.get(activeId);
   if (card) {
     card.classList.add("active");
@@ -103,6 +111,7 @@ handleTool("comment", (event, at) => {
   threads.set(DRAFT, { id: DRAFT, ...place, comments: [] });
   activeId = null;
   activate(DRAFT);
+  placePopover(); // Only what's visible can get the keyboard
   cards.get(DRAFT).querySelector("textarea").focus({ preventScroll: true });
 });
 

@@ -1,7 +1,7 @@
 import { store } from "./canvas.js";
 import { LayerView } from "./layer_view.js";
 import { isFlow, layoutOf } from "./style.js";
-import { ancestors, isPage } from "./tree.js";
+import { ancestors, isPage, pagesOf } from "./tree.js";
 
 // Shows a page the way it is on a website, on screens of different sizes. It follows
 // what others change in the meantime. html.ex makes the same for published pages.
@@ -26,7 +26,7 @@ export const frameOfPage = ({ w = 100, h = 100, ...layer }) => ({
 
 const render = () => {
   if (!dialog.open) return;
-  const pages = store.tree.roots.filter((node) => isPage(node) && !node.layer.hidden);
+  const pages = pagesOf(store.tree);
   const page = pages.find(({ id }) => id === pageId) ?? pages[0];
   view.render(page ? [page] : []);
   if (!page) return;

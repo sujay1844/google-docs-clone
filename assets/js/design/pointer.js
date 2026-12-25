@@ -5,7 +5,7 @@ import {
 } from "./edits.js";
 import { between, contains, height, move, overlaps, rect, resize, slotAt, snap, union, width } from "./geometry.js";
 import { newLayer } from "./new_layers.js";
-import { isFlow, layoutOf } from "./style.js";
+import { isFlow, layoutOf, sizing } from "./style.js";
 import { startTyping, stopTyping } from "./text_editing.js";
 import { ancestors, isInside } from "./tree.js";
 
@@ -149,12 +149,27 @@ const placeholders = (nodes, boxes) =>
 
 // Dragging layers. They follow the pointer into other frames. In a frame with a layout, a
 // line shows where they'll go.
-const drag = (start, nodes, { staysOut = false } = {}) => {
+const drag = (start, nodes) => {
   const originals = inTreeOrder(store.tree, highest(nodes)).filter(({ id }) => rectOf(id));
   const originalIds = originals.map(({ id }) => id);
   const boxes = originals.map(({ id }) => rectOf(id));
   const outer = union(boxes);
   const home = originals[0].parent?.id;
+  const isPageDrag = originals.every(isPageFrame);
+  // What fills its place in a layout, such as a section of a page, changes places with what's
+  // next to it. It only goes somewhere else with the Ctrl/Cmd key.
+  const staysHome = originals.every(({ layer, parent }) => {
+    const place = parent && layoutOf(parent.layer);
+    return isFlow(place) && parent.id === home && sizing(layer, "x", place) === "fill";
+  });
+  const parentAt = (event, at, ids) => {
+    const own = staysHome && !event.metaKey && !event.ctrlKey && store.node(home);
+    const frame = own && contains(rectOf(home), at) ? own : frameAt(event, { moving: ids, box: outer, home });
+    if (!isPageDrag) return frame ?? (own || null);
+    // Pages are next to each other. Only a frame that's smaller than a page goes in it.
+    const box = frame && rectOf(frame.id);
+    return box && width(box) > width(outer) + 1 && height(box) > height(outer) + 1 ? frame : null;
+  };
   const kept = placeholders(originals, boxes);
   let copies = null;
   let drop = null; // The change to make in the end
@@ -171,7 +186,7 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       const extra = event.altKey ? {} : kept; // Only while dragging
       const ids = moving.map(({ id }) => id);
       const others = (node) => !ids.includes(node.id) && !kept[node.id];
-      const parent = staysOut ? null : frameAt(event, { moving: ids, box: outer, home });
+      const parent = parentAt(event, at, ids);
       into = parent?.id;
 
       const offset = { x: at.x - start.x, y: at.y - start.y };
@@ -329,7 +344,7 @@ const drawLayer = (event, start, type) => {
       setUi({ tool: "select" });
       const group = `text-${made}`;
       store.commit(change, { select: [made], group: type === "text" ? group : null });
-      if (type === "text") startTyping(made, { group });
+      if (type === "text") startTyping(made, { group, wraps: !wasDragged });
     },
     cancel: () => {
       finish();
@@ -353,14 +368,13 @@ const openDeeper = (event) => {
   const hit = hitAt(event);
   const [current] = store.selected;
   if (!hit) return;
-  const chain = chainOf(hit);
-  const next = chain[chain.indexOf(current) + 1];
-  const target = current && chain.includes(current) && next ? next : hit;
-  if (hit.layer.type === "text" && (target === hit || current === hit)) {
+  if (hit.layer.type === "text") {
     store.select([hit.id]);
     return ui.canEdit && startTyping(hit.id, { at: event });
   }
-  store.select([target.id]);
+  const chain = chainOf(hit);
+  const next = chain[chain.indexOf(current) + 1];
+  store.select([(chain.includes(current) && next ? next : hit).id]);
 };
 
 const press = (event, at) => {
@@ -377,7 +391,7 @@ const press = (event, at) => {
     if (keep) store.select(isSelected ? store.selection.filter((id) => id !== label) : [...store.selection, label]);
     else if (!isSelected) store.select([label]);
     const nodes = store.selected.filter((node) => canMove(node) && !node.parent);
-    const dragging = nodes.length > 0 ? drag(at, nodes, { staysOut: true }) : {};
+    const dragging = nodes.length > 0 ? drag(at, nodes) : {};
     return isDouble(event) ? { ...dragging, end: endOr(dragging, () => renameListener(label)) } : dragging;
   }
 
@@ -501,6 +515,11 @@ stage.element.addEventListener("pointerdown", (event) => {
   stage.element.setPointerCapture(event.pointerId);
   const started = event.button === 1 || spaceIsDown ? pan(event) : event.button === 0 && press(event, stage.toCanvas(event));
   if (started) begin(event, started);
+});
+
+// After a tap, the browser would take the keyboard away from what the tap opened.
+stage.element.addEventListener("mousedown", (event) => {
+  if (!event.target.closest("[data-typing], #comment-popover")) event.preventDefault();
 });
 
 const follow = (event) => {

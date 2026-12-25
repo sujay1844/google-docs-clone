@@ -126,8 +126,15 @@ export const slider = ({ label, read, values, min, max, step, format }) => (node
 };
 
 const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+// The code of a color that has a name, such as "orange"
+const codeOf = (name) => {
+  if (!CSS.supports("color", name)) return "";
+  const context = document.createElement("canvas").getContext("2d");
+  context.fillStyle = name;
+  return context.fillStyle;
+};
 export const parseColor = (text) => {
-  const digits = text.trim().match(HEX)?.[1].toLowerCase();
+  const digits = (text.trim().match(HEX) ?? codeOf(text.trim()).match(HEX))?.[1].toLowerCase();
   if (!digits) return null;
   return `#${digits.length === 3 ? [...digits].map((digit) => digit + digit).join("") : digits}`;
 };
@@ -138,7 +145,7 @@ export const color = ({ label, key, fallback, first, only = () => true }) => (no
   const usable = () => nodesOf().filter((node) => canHave(node, key) && only(node));
   const picker = h("input", { type: "color", aria: { label } });
   picker.setAttribute("list", "used-colors");
-  const text = h("input", { type: "text", maxLength: 9, spellcheck: false, aria: { label: `${label}, as a code` } });
+  const text = h("input", { type: "text", maxLength: 30, spellcheck: false, aria: { label: `${label}, as a code` } });
   // The picker doesn't know how see-through a color is, so that stays.
   const alphaOf = (value) => (value?.length === 9 ? value.slice(7) : "");
   follow(picker, usable, () => (node) => ({ [key]: picker.value + alphaOf(read(node)) }));

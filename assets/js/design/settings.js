@@ -4,7 +4,8 @@ import { h, icon } from "./dom.js";
 import { canHave, differences, instancesOf, nameOf, setAll } from "./edits.js";
 import { choice, color, number, select, slider, text, toggle } from "./fields.js";
 import { height, width } from "./geometry.js";
-import { choosePicture } from "./pictures.js";
+import { openMenu } from "./menu.js";
+import { usePicture } from "./pictures.js";
 import { isFlow, layoutOf, phoneSize, sizing, TEXT, theme } from "./style.js";
 import { isPage } from "./tree.js";
 
@@ -55,6 +56,7 @@ const size = (axis) =>
 const sizeKind = (axis) =>
   select({
     label: axis === "x" ? "Width" : "Height",
+    title: axis === "x" ? "What the width depends on" : "What the height depends on",
     read: (node) => sizing(node.layer, axis, placeOf(node)),
     options: (nodes) => [
       ["fixed", "Fixed"],
@@ -92,10 +94,6 @@ const toLink = (value) => {
 };
 const linkKind = (link) => (!link ? "none" : link.startsWith("page:") ? link : "website");
 const pageOptions = () => store.tree.roots.filter(isPage).map((page) => [`page:${page.id}`, `Page: ${nameOf(page)}`]);
-
-// For what's selected now, whatever is by the time that the picture is uploaded
-const usePicture = (ids) =>
-  choosePicture(([{ url }]) => store.commit(setAll(ids.map((id) => store.node(id)).filter(Boolean), { image: url })));
 
 let wantsAddress = null; // Ids of layers that get a website as link, but don't have it yet
 const wantsWebsite = (nodes) => wantsAddress === nodes.map(({ id }) => id).join();
@@ -135,13 +133,13 @@ const SECTIONS = [
     { field: color({ label: "Text color", key: "color", fallback: TEXT.color }) },
   ] },
   { title: "Picture", fits: isType("image"), fields: [
-    { field: (nodesOf) => ({ element: h("button", { type: "button", className: "panel-button", onClick: () => usePicture(nodesOf().map(({ id }) => id)) }, "Use another picture"), update: () => {} }) },
+    { field: (nodesOf) => ({ element: h("button", { type: "button", className: "panel-button", onClick: () => usePicture(nodesOf().map(({ id }) => id)) }, "Choose a picture"), update: () => {} }) },
     { field: text({ label: "Description", placeholder: "For people who can't see it", read: ({ layer }) => layer.alt ?? "", values: (value) => ({ alt: value.toWellFormed() || null }) }) },
     { fits: (node) => canHave(node, "fit"), field: choice({ label: "Show", ...plain("fit", "cover"), options: [["cover", "Fill"], ["contain", "Whole picture"]] }) },
   ] },
   { title: "Look", fits: () => true, fields: [
-    { fits: isType("frame", "rect", "ellipse", "text"), field: color({ label: "Fill", key: "fill", first: "#e2e8f0" }) },
-    { fits: ({ layer }) => layer.type !== "image" && layer.fill, field: color({ label: "Second color", key: "gradient", first: "#4f46e5" }) },
+    { fits: ({ layer }) => !layer.image, field: color({ label: "Fill", key: "fill", first: "#e2e8f0" }) },
+    { fits: ({ layer }) => !layer.image && layer.fill, field: color({ label: "Second color", key: "gradient", first: "#4f46e5" }) },
     { fits: ({ layer, instance }) => layer.fill && layer.gradient && !instance, field: number({ label: "Angle", min: 0, max: 360, ...plain("angle", 180) }) },
     { fits: (node) => canHave(node, "border"), field: color({ label: "Border", key: "border", first: "#0f172a" }) },
     { fits: ({ layer, instance }) => layer.border && !instance, field: number({ label: "Border width", min: 0, max: 200, ...plain("borderWidth", 1) }) },
@@ -196,7 +194,11 @@ const ALIGN = [
 const heading = (nodes) => {
   const [node] = nodes;
   const isOne = nodes.length === 1;
-  const items = [h("h2", { className: "truncate font-semibold" }, isOne ? nameOf(node) : `${nodes.length} layers`)];
+  const items = [
+    h("div", { className: "flex items-center justify-between gap-2" },
+      h("h2", { className: "truncate font-semibold" }, isOne ? nameOf(node) : `${nodes.length} layers`),
+      h("button", { type: "button", className: "small-button", title: "Delete, duplicate and more", onClick: openMenu }, "More")),
+  ];
   const aligned = nodes.every((node) => isPlaced(node) && (node.parent || nodes.length > 1));
   if (aligned) {
     const buttons = ALIGN.map(([axis, side, label, path]) =>

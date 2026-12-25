@@ -35,6 +35,13 @@ input.addEventListener("change", () => {
   if (files.length > 0) upload(files, onChosen);
 });
 
+// Only a place for a picture has a color.
+const withPicture = ({ url }) => ({ image: url, fill: null, gradient: null });
+
+// For what's selected now, whatever is by the time that the picture is uploaded
+export const usePicture = (ids) =>
+  choosePicture(([picture]) => store.commit(setAll(ids.map((id) => store.node(id)).filter(Boolean), withPicture(picture))));
+
 const layersOf = (pictures) =>
   pictures.map(({ url, width, height }, i) => {
     const scale = Math.min(1, MAX_START / Math.max(width, height));
@@ -46,7 +53,11 @@ const addPictures = (pictures) => {
   actions.addCopies(layers, layers[0]);
 };
 export const uploadAndAdd = (files) => upload(files, addPictures);
-document.getElementById("add-picture").addEventListener("click", () => choosePicture(addPictures));
+document.getElementById("add-picture").addEventListener("click", () => {
+  const places = store.selected.filter(({ layer }) => layer.type === "image" && !layer.image);
+  if (places.length > 0) usePicture(places.map(({ id }) => id));
+  else choosePicture(addPictures);
+});
 
 /// Dropping files on the canvas. On a picture, a file replaces it.
 
@@ -54,7 +65,7 @@ const picturesIn = ({ dataTransfer }) => [...(dataTransfer?.files ?? [])].filter
 
 const dropAt = (event, pictures) => {
   const hit = hitAt(event);
-  if (hit?.layer.type === "image" && pictures.length === 1) return store.commit(setAll([hit], { image: pictures[0].url }), { select: [hit.id] });
+  if (hit?.layer.type === "image" && pictures.length === 1) return store.commit(setAll([hit], withPicture(pictures[0])), { select: [hit.id] });
   const at = stage.toCanvas(event);
   const page = store.tree.roots.find((node) => canHold(node) && !node.layer.hidden && contains(rectOf(node.id), at)) ?? null;
   const box = page && rectOf(page.id);

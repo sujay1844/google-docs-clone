@@ -4,7 +4,9 @@ import * as edits from "./edits.js";
 import { move } from "./geometry.js";
 import { placeBetween } from "./order.js";
 import { isFlow, layoutOf } from "./style.js";
-import { isPage } from "./tree.js";
+import { buildTree, isPage } from "./tree.js";
+
+const SMALL_SCREEN = 640;
 
 // What people can do with what they selected, from menus, buttons and keys.
 
@@ -111,10 +113,12 @@ export const actions = {
   undo: () => store.undo() && actions.reveal(),
   redo: () => store.redo() && actions.reveal(),
   remove: () => {
-    const nodes = store.selected.filter((node) => !node.layer.locked);
+    // Without the drags of others, or what they hold over a frame would go with it.
+    const tree = buildTree(store.design);
+    const nodes = store.selection.map((id) => tree.nodes.get(id)).filter((node) => node && !node.layer.locked);
     if (nodes.length === 0) return;
     const parent = edits.highest(nodes)[0].parent;
-    store.commit(edits.remove(store.design, store.tree, nodes), { select: parent?.parent ? [parent.id] : [] });
+    store.commit(edits.remove(store.design, tree, nodes), { select: parent?.parent ? [parent.id] : [] });
   },
   duplicate: () => {
     const nodes = edits.inTreeOrder(store.tree, own());
@@ -197,7 +201,7 @@ export const actions = {
       w: 1280, h: 800, fill: "#ffffff", clip: true, stack: "tablet", order: placeBetween(roots.at(-1)?.layer.order),
     };
     store.commit({ [id]: { new: layer } }, { select: [id] });
-    actions.reveal();
+    stage.fit(rectOf(id), stage.zoom);
   },
   toggle: (key) => {
     const nodes = store.selected.filter((node) => edits.canHave(node, key));
@@ -208,6 +212,12 @@ export const actions = {
   showAll: () => {
     const box = rectOfAll(store.tree.roots);
     if (box) stage.fit(box);
+  },
+  // What someone sees first. A phone has no room for more than the start of a page.
+  showStart: () => {
+    const page = rectOfAll(store.tree.roots.slice(0, 1));
+    if (!page || stage.box.width > SMALL_SCREEN) return actions.showAll();
+    stage.fit({ ...page, bottom: Math.min(page.bottom, page.top + 1.4 * (page.right - page.left)) });
   },
   showSelected: () => {
     const box = rectOfAll(store.selected);
