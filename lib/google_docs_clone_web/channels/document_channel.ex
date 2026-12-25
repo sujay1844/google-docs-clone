@@ -57,11 +57,7 @@ defmodule GoogleDocsCloneWeb.DocumentChannel do
 
   defp allowed?(event, role) when event in ~w(operation title), do: Sharing.can_edit?(role)
   defp allowed?("sharing" <> _, role), do: role == "owner"
-
-  # Everyone can see websites, so there has to be someone who's responsible for them.
-  defp allowed?("site" <> _, role),
-    do: role == "owner" or (Sharing.can_edit?(role) and not GoogleLogin.enabled?())
-
+  defp allowed?("site" <> _, role), do: Sharing.can_publish?(role, GoogleLogin.enabled?())
   defp allowed?("comment" <> _, role), do: Sharing.can_comment?(role)
   defp allowed?(_event, _role), do: true
 

@@ -54,7 +54,9 @@ defmodule GoogleDocsClone.Design.Style do
       layout,
       if(layout not in [nil, "column"] and stack != "never", do: "stack-" <> stack),
       if(sizing(layer, :x, place) == "fill", do: "fill"),
-      if(layer["phone"] == "hide", do: "hide-phone")
+      if(layer["phone"] == "hide", do: "hide-phone"),
+      if(layer["type"] == "text" and phone_size(layer) != (layer["size"] || @text["size"]), do: "shrink"),
+      if(layout in @flow and (layer["padX"] || 0) > @page_padding, do: "narrow")
     ]
     |> Enum.filter(& &1)
     |> Enum.join(" ")
@@ -176,7 +178,7 @@ defmodule GoogleDocsClone.Design.Style do
   defp words(%{"type" => "text"} = layer) do
     text = Map.merge(@text, layer)
     [_name, family] = Layer.theme()["fonts"][text["font"]]
-    phone_size = layer["phoneSize"] || phone_size(text["size"])
+    phone_size = phone_size(layer)
 
     [
       {"font-family", family},
@@ -192,8 +194,10 @@ defmodule GoogleDocsClone.Design.Style do
 
   defp words(_layer), do: []
 
-  defp phone_size(size) when size > 28, do: round(28 + (size - 28) / 3)
-  defp phone_size(size), do: size
+  defp phone_size(layer) do
+    size = layer["size"] || @text["size"]
+    layer["phoneSize"] || if(size > 28, do: round(28 + (size - 28) / 3), else: size)
+  end
 
   defp look(layer) do
     {fill, width} = {layer["fill"], layer["borderWidth"] || 1}

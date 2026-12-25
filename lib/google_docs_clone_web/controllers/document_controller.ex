@@ -1,8 +1,9 @@
 defmodule GoogleDocsCloneWeb.DocumentController do
   use GoogleDocsCloneWeb, :controller
 
-  alias GoogleDocsClone.{Delta, Documents, DocumentServer, DocumentVisit, Export, Image}
+  alias GoogleDocsClone.{Documents, DocumentServer, DocumentVisit, Export, Image}
   alias GoogleDocsClone.{Markdown, Sharing, Templates}
+  alias GoogleDocsClone.Design.Starters
   alias GoogleDocsCloneWeb.GoogleLogin
 
   # Without an account, the list lives in the session cookie, which browsers limit to 4 KB.
@@ -32,6 +33,11 @@ defmodule GoogleDocsCloneWeb.DocumentController do
     end
   end
 
+  def create(conn, %{"design" => name}) do
+    %{title: title, design: design} = Starters.get(name)
+    open_new(conn, Documents.create(conn.assigns.current_user, title, design, "design"))
+  end
+
   def create(conn, params) do
     template = Templates.get(params["template"]) || %{title: "", delta: Markdown.plain("")}
     open_new(conn, Documents.create(conn.assigns.current_user, template.title, template.delta))
@@ -57,10 +63,11 @@ defmodule GoogleDocsCloneWeb.DocumentController do
 
   def history(conn, %{"id" => id}) do
     if can_edit?(conn, id) do
-      {:ok, %{title: title, delta: delta}} = DocumentServer.snapshot(id)
-      title = Documents.display_title(title, Delta.text(delta))
+      {:ok, document} = DocumentServer.snapshot(id)
+      title = Documents.display_title(document)
 
       render(conn, :history,
+        kind: document.kind,
         page_title: "History of #{title}",
         id: id,
         title: title,
@@ -93,8 +100,8 @@ defmodule GoogleDocsCloneWeb.DocumentController do
 
   def export(conn, %{"id" => id, "format" => format}) do
     with role when role != nil <- Sharing.role(id, conn.assigns.current_user),
-         {:ok, %{title: title, delta: delta}} <- DocumentServer.snapshot(id),
-         title = Documents.display_title(title, Delta.text(delta)),
+         {:ok, %{kind: "document", delta: delta} = document} <- DocumentServer.snapshot(id),
+         title = Documents.display_title(document),
          %{} = file <- Export.file(title, delta, format, Image.in_document(delta)) do
       content = {:binary, IO.iodata_to_binary(file.content)}
       send_download(conn, content, filename: file.name, content_type: file.type)
@@ -151,7 +158,9 @@ defmodule GoogleDocsCloneWeb.DocumentController do
   end
 
   defp show(conn, id, role) do
-    {:ok, %{title: title, delta: delta, revision: revision}} = DocumentServer.snapshot(id)
+    {:ok, %{kind: kind, title: title, delta: delta, revision: revision} = document} =
+      DocumentServer.snapshot(id)
+
     %{link_role: link_role} = Sharing.settings(id)
 
     conn
@@ -160,10 +169,11 @@ defmodule GoogleDocsCloneWeb.DocumentController do
     |> assign(:role, role)
     |> assign(:link_role, link_role)
     |> assign(:title, title)
-    |> assign(:page_title, Documents.display_title(title, Delta.text(delta)))
+    |> assign(:page_title, Documents.display_title(document))
     |> assign(:delta, delta |> Jason.encode!() |> Base.encode64())
     |> assign(:revision, revision)
-    |> render(:document)
+    |> assign(:can_publish?, Sharing.can_publish?(role, GoogleLogin.enabled?()))
+    |> render(if kind == "design", do: :design, else: :document)
   end
 
   defp remember(%{assigns: %{current_user: %{} = user}} = conn, id) do

@@ -105,7 +105,7 @@ export const buildTree = (design) => {
   };
 
   const roots = rootIds(design, children).map((id) => build(id, null, null, 0, id));
-  return { roots, nodes };
+  return { roots, nodes, source: design };
 };
 
 // The frames on the canvas are the pages of a website, except for the parts.

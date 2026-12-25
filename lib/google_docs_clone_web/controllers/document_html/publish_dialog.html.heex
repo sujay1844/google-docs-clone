@@ -1,0 +1,43 @@
+<dialog
+  id="publish"
+  aria-labelledby="publish-heading"
+  closedby="any"
+  class="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-xl p-6 shadow-2xl backdrop:bg-slate-900/40"
+>
+  <h2 id="publish-heading" class="pb-2 text-xl font-semibold">Publish as a website</h2>
+  <p data-shown="unpublished" class="text-slate-700">
+    Everyone who has the address can see the pages. What you change later stays between you until you publish again.
+  </p>
+  <div data-shown="published" class="grid gap-2">
+    <a
+      id="site-link"
+      target="_blank"
+      rel="noopener"
+      class="truncate rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-blue-700 hover:underline"
+    ></a>
+    <p id="site-state" class="text-sm text-slate-600"></p>
+  </div>
+  <p id="publish-error" role="alert" class="min-h-6 pt-1 text-sm text-red-700"></p>
+  <div class="flex flex-wrap items-center gap-2 pt-2">
+    <button
+      id="publish-now"
+      type="button"
+      class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700 disabled:cursor-default disabled:bg-slate-300 disabled:text-slate-700"
+    >
+      Publish
+    </button>
+    <button
+      id="unpublish"
+      type="button"
+      data-shown="published"
+      class="cursor-pointer rounded-md px-3 py-2 font-medium text-red-700 hover:bg-red-50"
+    >
+      Take offline
+    </button>
+    <form method="dialog" class="ms-auto">
+      <button class="cursor-pointer rounded-md px-4 py-2 font-medium text-blue-700 hover:bg-slate-100">
+        Done
+      </button>
+    </form>
+  </div>
+</dialog>

@@ -17,11 +17,10 @@ defmodule GoogleDocsClone.Design.HTML do
   @spec page(map(), (String.t() -> String.t() | nil)) :: iodata()
   def page(%{layer: layer} = page, href \\ fn _ -> nil end) do
     adapts = for {name, width} <- @widest, (layer["w"] || 100) > width, do: " adapts-#{name}"
-    layout = Style.layout(layer)
-    # Without a layout, everything has a place on a page of one size.
+    kind = if Style.layout(layer) == "free", do: "free", else: "flow"
     size = "--page-width:#{layer["w"] || 100}px;--page-height:#{layer["h"] || 100}px"
 
-    [~s(<div class="page #{layout}-page), adapts, ~s(" style="#{size}">), layer(page, nil, 0, href), "</div>"]
+    [~s(<div class="page #{kind}-page), adapts, ~s(" style="#{size}">), layer(page, nil, 0, href), "</div>"]
   end
 
   defp layer(%{layer: %{"hidden" => true}}, _place, _order, _href), do: []

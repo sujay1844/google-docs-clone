@@ -20,6 +20,13 @@ defmodule GoogleDocsClone.Sharing do
   end
 
   def can_edit?(role), do: role in ~w(owner editor)
+
+  @doc """
+  Everyone can see websites, so there has to be someone who's responsible for them. Where
+  nobody can log in, documents have no owner.
+  """
+  def can_publish?(role, login?), do: role == "owner" or (can_edit?(role) and not login?)
+
   def can_comment?(role), do: role == "commenter" or can_edit?(role)
 
   @doc "Limits a query for documents to those that the user can open."

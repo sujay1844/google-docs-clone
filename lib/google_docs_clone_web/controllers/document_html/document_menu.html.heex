@@ -1,4 +1,4 @@
-<.menu label="Document menu">
+<.menu label={"#{String.capitalize(@kind)} menu"}>
   <a
     :if={Sharing.can_edit?(@role)}
     href={~p"/document/#{@id}/history"}
@@ -9,20 +9,22 @@
   <.form for={%{}} action={~p"/document?#{[from: @id]}"}>
     <button class="menu-item">Make a copy</button>
   </.form>
-  <a
-    :for={
-      {format, label} <- [
-        {"word", "Word (.docx)"},
-        {"markdown", "Markdown (.md)"}
-      ]
-    }
-    href={~p"/document/#{@id}/export/#{format}"}
-    download
-    class="menu-item"
-  >
-    Download as {label}
-  </a>
-  <button id="print" type="button" class="menu-item">Print or save as PDF</button>
+  <%= if @kind == "document" do %>
+    <a
+      :for={
+        {format, label} <- [
+          {"word", "Word (.docx)"},
+          {"markdown", "Markdown (.md)"}
+        ]
+      }
+      href={~p"/document/#{@id}/export/#{format}"}
+      download
+      class="menu-item"
+    >
+      Download as {label}
+    </a>
+    <button id="print" type="button" class="menu-item">Print or save as PDF</button>
+  <% end %>
   <.form :if={@role == "owner"} for={%{}} action={~p"/document/#{@id}/trash"}>
     <button class="menu-item">Move to trash</button>
   </.form>

@@ -1,0 +1,341 @@
+/* The design editor. How designs themselves look is in design.css of the server. */
+
+html:has(#design) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.header-button {
+  @apply shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-sm font-medium text-blue-700 hover:bg-slate-200;
+}
+#design.view-only {
+  & #settings,
+  & [data-panel="settings"] {
+    @apply hidden;
+  }
+  & > div:last-child {
+    @apply md:grid-cols-[14rem_minmax(0,1fr)];
+  }
+  & #zoom {
+    @apply end-3;
+  }
+}
+
+/* The canvas */
+
+.stage {
+  @apply relative overflow-hidden bg-slate-200 outline-none select-none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.stage:is([data-tool="frame"], [data-tool="rect"], [data-tool="ellipse"], [data-tool="comment"]) {
+  cursor: crosshair;
+}
+.stage[data-tool="text"] {
+  cursor: text;
+}
+.stage:is([data-tool="hand"], .can-pan),
+.stage.can-pan * {
+  cursor: grab;
+}
+.stage.panning,
+.stage.panning * {
+  cursor: grabbing;
+}
+#world {
+  @apply absolute top-0 left-0 size-0;
+  transform-origin: 0 0;
+}
+#world [data-typing] {
+  @apply cursor-text outline-none select-text;
+}
+.layer.missing {
+  @apply min-h-6 min-w-6 bg-red-100;
+}
+/* Pictures that aren't there yet, and those that can't be loaded */
+#world .layer.image {
+  background-color: var(--color-slate-200);
+}
+
+#overlay {
+  @apply pointer-events-none absolute inset-0 overflow-hidden;
+}
+#overlay > * {
+  @apply absolute top-0 left-0;
+}
+.root-label {
+  @apply pointer-events-auto h-6 cursor-default truncate pe-2 text-xs leading-6 text-slate-600 hover:text-blue-700;
+}
+.root-label.selected {
+  @apply font-medium text-blue-700;
+}
+.root-label.part {
+  @apply text-purple-700;
+}
+.outline.selected,
+.outline.hovered {
+  box-shadow: 0 0 0 1.5px var(--color-blue-600);
+}
+.outline.part {
+  box-shadow: 0 0 0 1.5px var(--color-purple-600);
+}
+.outline.bounds {
+  box-shadow: 0 0 0 1px var(--color-blue-400);
+}
+.outline.other {
+  box-shadow: 0 0 0 1.5px var(--color);
+}
+.size-label {
+  @apply rounded bg-blue-600 px-1.5 py-0.5 text-[0.6875rem] leading-tight whitespace-nowrap text-white tabular-nums;
+  transform: translateX(-50%);
+}
+.dragging .size-label {
+  @apply hidden;
+}
+.guide {
+  @apply bg-pink-500;
+}
+.slot {
+  @apply rounded-full bg-blue-600;
+  margin: -1.5px;
+  padding: 1.5px;
+  box-sizing: content-box;
+}
+.marquee {
+  @apply border border-blue-600 bg-blue-600/10;
+}
+.handle {
+  @apply pointer-events-auto;
+}
+/* The part that can be dragged is larger than what's visible, more so for fingers. */
+.handle.corner {
+  @apply size-0;
+}
+.handle.corner::before {
+  @apply absolute -inset-2 content-[""] pointer-coarse:-inset-4;
+}
+.handle.corner::after {
+  @apply absolute -inset-1 rounded-[2px] border-[1.5px] border-blue-600 bg-white content-[""] pointer-coarse:-inset-1.5;
+}
+.handle.edge::before {
+  @apply absolute -inset-1 content-[""] pointer-coarse:-inset-3;
+}
+.handle:is(.handle-n, .handle-s) {
+  @apply h-0 cursor-ns-resize;
+}
+.handle:is(.handle-e, .handle-w) {
+  @apply w-0 cursor-ew-resize;
+}
+.handle:is(.handle-nw, .handle-se) {
+  @apply cursor-nwse-resize;
+}
+.handle:is(.handle-ne, .handle-sw) {
+  @apply cursor-nesw-resize;
+}
+
+/* The arrow points to the place, and the name is next to it. */
+.cursor {
+  @apply z-10 rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap text-white;
+  margin: 1rem 0 0 0.75rem;
+  background-color: var(--color);
+  transition: translate 60ms linear;
+}
+.cursor::before {
+  @apply absolute -top-4 -left-3 h-4.5 w-3.5 content-[""];
+  background-color: var(--color);
+  clip-path: polygon(0 0, 100% 62%, 52% 66%, 24% 100%);
+}
+.cursor.quiet {
+  @apply w-0 px-0 text-[0];
+}
+.pin {
+  @apply pointer-events-auto z-10 grid size-7 cursor-pointer place-items-center rounded-full rounded-bl-none border-2 border-white bg-amber-500 text-xs font-semibold text-white shadow-md;
+  margin-top: -1.75rem;
+}
+.pin.active {
+  @apply z-20 bg-blue-600;
+}
+.pin.resolved {
+  @apply opacity-60;
+}
+#comment-popover {
+  @apply absolute z-20 w-[min(19rem,calc(100%-1rem))] cursor-auto select-text;
+}
+#comment-popover .thread {
+  @apply static max-h-[60dvh] w-full overflow-y-auto;
+}
+
+/* The panels */
+
+.panel {
+  @apply z-10 flex min-h-0 flex-col border-slate-200 bg-white text-sm max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:max-h-[55%] max-md:rounded-t-2xl max-md:border-t max-md:pb-18 max-md:shadow-2xl max-md:not-[.open]:hidden;
+}
+.panel-start {
+  @apply md:border-e;
+}
+.panel-end {
+  @apply overflow-y-auto md:border-s;
+}
+.icon {
+  @apply size-full fill-none stroke-current;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tool {
+  @apply grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg p-2 text-slate-700 hover:bg-slate-100 aria-expanded:bg-blue-100 aria-pressed:bg-blue-100 aria-pressed:text-blue-800;
+}
+
+.layer-row {
+  @apply relative flex h-8 cursor-default items-center gap-1.5 pe-1.5 select-none hover:bg-slate-100;
+  padding-inline-start: calc(0.25rem + var(--depth) * 0.875rem);
+}
+.layer-row > .icon {
+  @apply size-4 shrink-0 text-slate-500;
+}
+.layer-row > span {
+  @apply min-w-0 flex-1;
+}
+.layer-row > input {
+  @apply min-w-0 flex-1 rounded border border-blue-500 bg-white px-1;
+}
+.layer-row[aria-selected="true"] {
+  @apply bg-blue-100;
+}
+.layer-row.is-part > :is(.icon, span) {
+  @apply text-purple-700;
+}
+.layer-row.is-hidden > :is(.icon, span) {
+  @apply opacity-50;
+}
+.row-toggle {
+  @apply size-4 shrink-0 cursor-pointer text-slate-500;
+}
+.layer-row[aria-expanded="true"] > .row-toggle {
+  rotate: 90deg;
+}
+.row-button {
+  @apply size-6 shrink-0 cursor-pointer rounded p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900;
+}
+.layer-row:not(:hover, :focus-visible) > .row-button:not(.on, :focus-visible) {
+  @apply pointer-fine:hidden;
+}
+.layer-row.drop-in {
+  @apply outline-2 -outline-offset-2 outline-blue-600;
+}
+.layer-row:is(.drop-before, .drop-after)::after {
+  @apply absolute end-0 h-0.5 bg-blue-600 content-[""];
+  inset-inline-start: calc(0.25rem + var(--depth) * 0.875rem);
+}
+.layer-row.drop-before::after {
+  @apply -top-px;
+}
+.layer-row.drop-after::after {
+  @apply -bottom-px;
+}
+
+.settings-section {
+  @apply grid grid-cols-2 gap-x-2 gap-y-2.5 border-b border-slate-200 p-3;
+}
+.settings-section > h3 {
+  @apply col-span-2 font-semibold;
+}
+.field {
+  @apply grid min-w-0 content-end gap-1;
+}
+.field > span:first-child {
+  @apply text-xs text-slate-600;
+}
+.wide,
+.settings-section > :is(.toggle, .panel-button) {
+  @apply col-span-2;
+}
+.field :is(input:not([type="range"], [type="color"]), select) {
+  @apply h-8 w-full min-w-0 rounded-md border border-slate-300 bg-white px-2 focus:border-blue-600 max-md:text-base;
+}
+.field input[aria-invalid="true"] {
+  @apply border-red-600;
+}
+.field input[type="number"] {
+  appearance: textfield;
+}
+.toggle {
+  @apply flex cursor-pointer items-center gap-2;
+}
+.toggle input {
+  @apply size-4 cursor-pointer;
+}
+.choice {
+  @apply flex rounded-md bg-slate-100 p-0.5;
+}
+.choice button {
+  @apply h-7 flex-1 cursor-pointer rounded px-1 hover:bg-slate-200 aria-pressed:bg-white aria-pressed:shadow-sm;
+}
+.slider {
+  @apply flex items-center gap-2;
+}
+.slider input {
+  @apply min-w-0 flex-1 cursor-pointer;
+}
+.slider output {
+  @apply w-10 text-end tabular-nums;
+}
+.color {
+  @apply flex items-center gap-1.5;
+}
+.color input[type="color"] {
+  @apply size-8 shrink-0 cursor-pointer rounded-md border border-slate-300 bg-white p-0.5;
+}
+.small-button {
+  @apply cursor-pointer justify-self-start rounded-md px-1.5 py-1 font-medium text-blue-700 hover:bg-slate-100;
+}
+.panel-button {
+  @apply cursor-pointer rounded-md border border-slate-300 px-2.5 py-1.5 font-medium hover:bg-slate-100;
+}
+.align {
+  @apply flex justify-between;
+}
+.align button {
+  @apply size-8 cursor-pointer rounded-md p-1.5 text-slate-700 hover:bg-slate-200;
+}
+
+#context-menu {
+  @apply fixed z-40 grid min-w-56 divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white shadow-xl;
+}
+#context-menu > * {
+  @apply py-1;
+}
+#context-menu .menu-item {
+  @apply flex justify-between gap-6 py-1.5;
+}
+#context-menu kbd {
+  @apply font-sans text-slate-500;
+}
+
+#insert h3 {
+  @apply pt-3 pb-2 text-sm font-semibold;
+}
+#insert section:first-child h3 {
+  @apply pt-0;
+}
+.insert-cards {
+  @apply grid grid-cols-[repeat(auto-fill,10.5rem)] justify-center gap-3 sm:justify-start;
+}
+.insert-card {
+  @apply cursor-pointer overflow-hidden rounded-lg border border-slate-300 text-start text-sm hover:border-blue-500;
+}
+.insert-card > span {
+  @apply block truncate border-t border-slate-200 px-2.5 py-1.5;
+}
+.picture {
+  @apply pointer-events-none relative h-24 w-42 overflow-hidden bg-slate-100;
+}
+.picture-world {
+  @apply absolute origin-top-left;
+}
+
+#preview-area {
+  @apply mx-auto w-full bg-white;
+}
+#preview .linked {
+  @apply cursor-pointer;
+}

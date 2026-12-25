@@ -187,22 +187,4 @@ defmodule GoogleDocsClone.Design do
       [] -> %{}
     end
   end
-
-  @doc "The page that a new design starts with."
-  def blank do
-    %{
-      "page" => %{
-        "type" => "frame",
-        "name" => "Home",
-        "order" => "V",
-        "x" => 0,
-        "y" => 0,
-        "w" => 1280,
-        "h" => 800,
-        "fill" => "#ffffff",
-        "clip" => true,
-        "stack" => "tablet"
-      }
-    }
-  end
 end

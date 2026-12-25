@@ -140,6 +140,8 @@ export const classesOf = (layer, place) => {
   }
   if (sizing(layer, "x", place) === "fill") classes.push("fill");
   if (layer.phone === "hide") classes.push("hide-phone");
+  if (layer.type === "text" && phoneSize(layer) !== (layer.size ?? TEXT.size)) classes.push("shrink");
+  if (isFlow(layout) && layer.padX > PAGE_PADDING) classes.push("narrow");
   return classes.join(" ");
 };
 
