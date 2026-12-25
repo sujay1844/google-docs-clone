@@ -37,6 +37,7 @@
   </div>
 </header>
 
+<link rel="stylesheet" href={~p"/assets/fonts.css"} />
 <main class="mx-auto max-w-6xl px-4 pb-16 md:px-6">
   <p :if={@import_failed?} role="alert" class="mt-4 rounded-lg bg-red-100 p-4 text-red-900">
     That file couldn't be imported. It has to be a Markdown or text file of at most 1 MB.
@@ -48,7 +49,7 @@
     data-once
     class="mt-4 flex items-center gap-4 rounded-lg bg-slate-900 px-4 py-2.5 text-white"
   >
-    The document is in the trash.
+    It's in the trash.
     <.form for={%{}} action={~p"/document/#{id}/trash"} method="delete">
       <button class="cursor-pointer font-medium text-blue-300 hover:underline">Undo</button>
     </.form>
@@ -59,7 +60,8 @@
       Start something new
     </h2>
     <div class="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:px-0">
-      <.form for={%{}} action={~p"/document"} class="shrink-0">
+      <.form :for={kind <- ~w(document design)} for={%{}} action={~p"/document"} class="shrink-0">
+        <input :if={kind == "design"} type="hidden" name="design" />
         <button class="start-card">
           <span class="grid h-36 place-items-center bg-white text-blue-600">
             <svg
@@ -72,7 +74,19 @@
               <path d="M12 4v16M4 12h16" />
             </svg>
           </span>
-          <span class="start-label">New document</span>
+          <span class="start-label">New {kind}</span>
+        </button>
+      </.form>
+      <.form
+        :for={{name, title} <- Design.Starters.all()}
+        for={%{}}
+        action={~p"/document"}
+        class="shrink-0"
+      >
+        <input type="hidden" name="design" value={name} />
+        <button class="start-card">
+          <.thumbnail kind="design" contents={Design.Starters.get(name).design} />
+          <span class="start-label">{title}</span>
         </button>
       </.form>
       <.form
@@ -83,7 +97,7 @@
       >
         <input type="hidden" name="template" value={name} />
         <button class="start-card">
-          <.thumbnail delta={delta} />
+          <.thumbnail contents={delta} />
           <span class="start-label">{title}</span>
         </button>
       </.form>
@@ -146,7 +160,7 @@
         class="relative flex flex-col rounded-xl border border-slate-300 bg-slate-50 has-[h2_a]:hover:border-blue-500 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-blue-600"
       >
         <div class="overflow-hidden rounded-t-xl border-b border-slate-200">
-          <.thumbnail delta={document.preview} />
+          <.thumbnail kind={document.kind} contents={document.preview} />
         </div>
         <div class="flex min-w-0 flex-1 items-start gap-1 py-2.5 ps-3 pe-1.5">
           <div class="min-w-0 flex-1">
@@ -193,7 +207,7 @@
               <.menu_action
                 action={~p"/document/#{document.id}"}
                 method="delete"
-                confirm="Delete this document, its history and its comments? This can't be undone."
+                confirm={"Delete this #{document.kind}, its history and its comments? This can't be undone."}
               >
                 Delete forever
               </.menu_action>

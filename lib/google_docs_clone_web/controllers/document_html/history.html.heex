@@ -1,29 +1,4 @@
-<header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-slate-50 px-3 py-2 md:px-4">
-  <a
-    href={~p"/document/#{@id}"}
-    class="rounded-md px-2 py-1.5 font-medium text-blue-700 hover:bg-slate-200"
-  >
-    <span aria-hidden="true">←</span> Back to editing
-  </a>
-  <h1 class="min-w-0 flex-1 truncate text-lg font-medium">
-    History of {@title}
-  </h1>
-  <.form
-    for={%{}}
-    action={~p"/document/#{@id}/restore"}
-    id="restore"
-    hidden
-  >
-    <input type="hidden" name="revision" />
-    <input type="hidden" name="name" />
-    <button class="cursor-pointer rounded-full bg-blue-600 px-4 py-1.5 font-medium text-white hover:bg-blue-700">
-      Restore this version
-    </button>
-  </.form>
-  <p :if={@history.operations != []} id="latest" class="text-sm text-slate-600">
-    This is the latest version. Pick an older one from the list, or drag the bar below.
-  </p>
-</header>
+<.history_header {assigns} />
 
 <div class="grid grid-cols-[minmax(0,51rem)] justify-center pb-28 md:gap-8 md:px-4 md:pt-6 lg:grid-cols-[minmax(0,51rem)_18rem]">
   <main class="min-w-0 bg-white md:rounded-sm md:shadow-md">
@@ -31,7 +6,7 @@
   </main>
   <aside aria-label="Versions" class="p-4 text-sm lg:sticky lg:top-20 lg:h-fit lg:p-0">
     <p :if={@history.operations == []} class="px-2 text-slate-600">
-      Nothing has changed yet. Once someone edits the document, you can see every version here and go back to any of them.
+      Nobody has edited this yet. Once someone does, you can see every version here and go back to any of them.
     </p>
     <label
       hidden={@history.operations == []}
@@ -43,42 +18,8 @@
   </aside>
 </div>
 
-<div
-  hidden={@history.operations == []}
-  class="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200 bg-slate-50 px-4 py-3 [&[hidden]]:hidden"
->
-  <button
-    id="play"
-    type="button"
-    class="w-20 cursor-pointer rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700 disabled:bg-slate-300 disabled:text-slate-700"
-  >
-    Play
-  </button>
-  <input
-    id="position"
-    type="range"
-    min="0"
-    aria-label="Point in time"
-    class="timeline-slider min-w-40 flex-1"
-  />
-  <output id="moment" for="position" class="text-sm text-slate-700 sm:w-64"></output>
+<div class="fixed inset-x-0 bottom-0 z-10">
+  <.history_player history={@history} />
 </div>
-
-<template id="session">
-  <li>
-    <button
-      type="button"
-      class="grid w-full cursor-pointer gap-1 rounded-md px-2 py-2 text-left hover:bg-slate-200 aria-[current=true]:bg-blue-100"
-    >
-      <span data-when class="font-medium"></span>
-      <span data-loss hidden class="text-slate-700">Deleted a lot of text</span>
-      <span data-who class="flex flex-wrap gap-x-3 text-slate-700"></span>
-    </button>
-  </li>
-</template>
-
-<script id="history" type="application/json">
-  <%= raw(history_json(@history)) %>
-</script>
 <script phx-track-static type="module" src={~p"/assets/history.js"}>
 </script>

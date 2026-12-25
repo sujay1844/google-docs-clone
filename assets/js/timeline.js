@@ -3,31 +3,39 @@ import "./line_types.js";
 
 const CHECKPOINT_EVERY = 64;
 const SESSION_GAP_MS = 30 * 60 * 1000;
-const MIN_LOSS = 10;
 
-// Composing halves keeps the deltas small for as long as possible.
-const composeAll = (deltas) => {
-  if (deltas.length <= 1) return deltas[0] ?? new Delta();
-  const middle = deltas.length >> 1;
-  return composeAll(deltas.slice(0, middle)).compose(composeAll(deltas.slice(middle)));
+// How the versions of a document work. For designs, see design_history.js.
+const documentType = {
+  read: (base) => new Delta(base),
+  // Text knows who wrote it, in its `author` format.
+  readChange: (delta, author) =>
+    new Delta(
+      delta.ops.map((op) =>
+        op.insert ? { ...op, attributes: { ...op.attributes, author: String(author) } } : op,
+      ),
+    ),
+  apply: (document, delta) => document.compose(delta),
+  compose: (a, b) => a.compose(b),
+  size: (document) => document.length(),
+  deleted: (delta) => delta.reduce((sum, op) => sum + (op.delete ?? 0), 0),
+  growth: (delta) => delta.changeLength(),
+  minLoss: 10, // How much has to be deleted at once for that to stand out
 };
 
-// Every version of a document. Text knows who wrote it, in its `author` format.
+// Every version of a document.
 export class Timeline {
   // `position` 0 is the document before the first operation.
-  constructor(base, operations) {
+  constructor(base, operations, type = documentType) {
+    this.type = type;
     this.authors = [];
     const numbers = new Map();
     this.operations = operations.map(({ delta, author, user_id, at, revision }) => {
       const key = user_id ?? `name:${author}`;
       if (!numbers.has(key)) numbers.set(key, this.authors.push(author) - 1);
       const number = numbers.get(key);
-      const ops = delta.ops.map((op) =>
-        op.insert ? { ...op, attributes: { ...op.attributes, author: String(number) } } : op,
-      );
-      return { delta: new Delta(ops), author: number, at: new Date(at), revision };
+      return { delta: type.readChange(delta, number), author: number, at: new Date(at), revision };
     });
-    this.checkpoints = [new Delta(base)];
+    this.checkpoints = [type.read(base)];
   }
 
   get length() {
@@ -44,7 +52,16 @@ export class Timeline {
   }
 
   replay(document, from, to) {
-    return document.compose(composeAll(this.operations.slice(from, to).map(({ delta }) => delta)));
+    if (from === to) return document;
+    const deltas = this.operations.slice(from, to).map(({ delta }) => delta);
+    return this.type.apply(document, this.composeAll(deltas));
+  }
+
+  // Composing halves keeps the deltas small for as long as possible.
+  composeAll(deltas) {
+    if (deltas.length === 1) return deltas[0];
+    const middle = deltas.length >> 1;
+    return this.type.compose(this.composeAll(deltas.slice(0, middle)), this.composeAll(deltas.slice(middle)));
   }
 
   // Edits that were made around the same time, as { start, end, from, to, authors, isLoss }.
@@ -52,12 +69,12 @@ export class Timeline {
   // the one before it ends with everything still there.
   sessions() {
     const sessions = [];
-    let length = this.checkpoints[0].length();
+    const { type } = this;
+    let size = type.size(this.checkpoints[0]);
     this.operations.forEach(({ delta, at, author }, i) => {
       const last = sessions.at(-1);
-      const deleted = delta.reduce((sum, op) => sum + (op.delete ?? 0), 0);
-      const isLoss = deleted >= Math.max(MIN_LOSS, length / 3);
-      length += delta.changeLength();
+      const isLoss = type.deleted(delta) >= Math.max(type.minLoss, size / 3);
+      size += type.growth(delta);
       if (last && at - last.to < SESSION_GAP_MS && !isLoss) {
         Object.assign(last, { end: i + 1, to: at });
         last.authors.add(author);

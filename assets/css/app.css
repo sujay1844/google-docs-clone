@@ -42,6 +42,15 @@
     @apply block border-t border-slate-200 px-3 py-2.5 text-sm font-medium;
   }
 
+  /* As wide as the card, no matter how wide the page is. */
+  .design-thumbnail {
+    @apply @container h-36 overflow-hidden bg-white select-none;
+  }
+  .design-thumbnail > div {
+    @apply w-(--width) origin-top-left;
+    transform: scale(tan(atan2(100cqw, var(--width))));
+  }
+
   .thread {
     @apply cursor-pointer rounded-lg border border-slate-300 bg-slate-50 p-3 xl:absolute xl:top-(--top) xl:w-full xl:transition-[top];
   }

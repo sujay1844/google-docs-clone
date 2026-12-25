@@ -1,4 +1,4 @@
-import { cancelGesture, isBusy, isTypingIn } from "./pointer.js";
+import { cancelGesture, isBusy, isControl, isTypingIn } from "./pointer.js";
 import { actions } from "./actions.js";
 import { setUi, stage, store, ui } from "./canvas.js";
 import { startTyping } from "./text_editing.js";
@@ -66,7 +66,8 @@ const press = (event) => {
 addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.isComposing || isTypingIn(event.target)) return;
   if (document.querySelector("dialog[open]")) return;
-  // Buttons and menus have their own use for these keys.
+  const isCommand = event.metaKey || event.ctrlKey;
+  if (!isCommand && isControl(event.target) && !["Escape", "Delete", "Backspace"].includes(event.key)) return;
   if (["Enter", "Tab"].includes(event.key) && event.target !== document.body) return;
   if (event.key === "Escape" && document.querySelector("details[open]")) return;
   if (isBusy() && event.key !== "Escape") return;

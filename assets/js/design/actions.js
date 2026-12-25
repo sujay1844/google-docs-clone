@@ -49,8 +49,9 @@ const shared = (a, b) => ({ left: Math.max(a.left, b.left), top: Math.max(a.top,
 // What someone selected says where they want something new: in that frame, or next to it.
 const parentFor = (copies) => {
   const [selected] = own();
+  const parts = edits.partsIn(copies);
   const isPossible = (node) =>
-    node && edits.canHold(node) && !copies.some(({ instance }) => instance && edits.wouldLoop(store.tree, instance.of, node));
+    node && edits.canHold(node) && !parts.some((id) => edits.wouldLoop(store.tree, id, node));
   const { roots } = store.tree;
   const near = selected ? [selected, selected.parent] : [];
   return [...near, roots.find((node) => isAt(middleOf(stage.visible), node)), roots[0]].find(isPossible) ?? null;

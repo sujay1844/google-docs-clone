@@ -18,10 +18,7 @@ defmodule GoogleDocsClone.Design.Starters do
     "clip" => true
   }
 
-  @starters [
-    {"website", "Website", ~w(header hero features review action footer)},
-    {"product", "Product page", ~w(header hero picture prices footer)}
-  ]
+  @starters [{"website", "Website", ~w(header hero features review action footer)}]
 
   @doc "As `{name, title}`"
   def all, do: for({name, title, _} <- @starters, do: {name, title})

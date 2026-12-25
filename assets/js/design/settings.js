@@ -224,7 +224,8 @@ const heading = (nodes) => {
 const nothingSelected = () =>
   h("div", { className: "grid gap-3 p-3 text-slate-600" },
     h("p", {}, "Click something to change how it looks. Click twice to get to what's in it."),
-    h("p", {}, "Pages next to each other here are the pages of one website."),
+    h("p", {}, "Insert has sections that are ready to use, such as a header or prices."),
+    h("p", {}, "Every page here becomes a page of the website when you publish."),
   );
 
 let shown = null;

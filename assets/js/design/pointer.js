@@ -1,7 +1,7 @@
 import { canResize, rectOf, rectOfAll, setUi, stage, store, ui, view } from "./canvas.js";
 import { compose } from "./change.js";
 import {
-  canHold, canMove, duplicate, highest, inTreeOrder, insertAt, moveBetween, moveTo, setAll, setValues, valuesAt,
+  canGoIn, canHold, canMove, duplicate, highest, inTreeOrder, insertAt, moveBetween, moveTo, newId, setAll, setValues, valuesAt,
 } from "./edits.js";
 import { between, contains, height, move, overlaps, rect, resize, slotAt, snap, union, width } from "./geometry.js";
 import { newLayer } from "./new_layers.js";
@@ -46,7 +46,8 @@ const isPartOf = (node, ids) => [node, ...ancestors(node)].some(({ id }) => ids.
 // The frame that something would go in at this place. `moving` has the ids of layers that
 // can't go in themselves. A frame that's too small for `box` only counts when it's `home`.
 const frameAt = (event, { moving = [], box = null, home = null } = {}) => {
-  const isPossible = (node) => canHold(node) && !isLocked(node);
+  const movingNodes = moving.map((id) => store.node(id)).filter(Boolean);
+  const isPossible = (node) => canHold(node) && !isLocked(node) && canGoIn(store.tree, movingNodes, node);
   const isLargeEnough = (node) => {
     const own = rectOf(node.id);
     return !box || !node.parent || node.id === home || (width(own) >= width(box) && height(own) >= height(box));
@@ -131,14 +132,26 @@ const slotLine = (parent, siblings, index) => {
   return { left: x, right: x, top: reference.top, bottom: reference.bottom };
 };
 
-// Dragging layers. They follow the pointer into other frames. In a frame with a layout a
-// line shows where they'll go, so that nothing else moves until they're dropped.
+// While a layer is dragged out of a layout, something that can't be seen keeps its place
+// there, so that the others don't move until it's dropped.
+const placeholders = (nodes, boxes) =>
+  Object.fromEntries(
+    nodes.flatMap(({ parent, layer: { order } }, i) => {
+      if (!parent || !isFlow(layoutOf(parent.layer))) return [];
+      const layer = { type: "rect", parent: parent.id, order, w: Math.round(width(boxes[i])), h: Math.round(height(boxes[i])) };
+      return [[newId(), { new: layer }]];
+    }),
+  );
+
+// Dragging layers. They follow the pointer into other frames. In a frame with a layout, a
+// line shows where they'll go.
 const drag = (start, nodes, { staysOut = false } = {}) => {
   const originals = inTreeOrder(store.tree, highest(nodes));
   const originalIds = originals.map(({ id }) => id);
   const boxes = originals.map(({ id }) => rectOf(id));
   const outer = union(boxes);
   const home = originals[0].parent?.id;
+  const kept = placeholders(originals, boxes);
   let copies = null;
   let drop = null; // The change to make in the end
 
@@ -150,7 +163,9 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       if (event.altKey) copies ??= duplicate(store.design, store.tree, originals);
       const moving = event.altKey ? originals.map((node, i) => ({ ...node, id: copies.ids[i] })) : originals;
       const base = event.altKey ? copies.change : {};
+      const extra = event.altKey ? {} : kept; // Only while dragging
       const ids = moving.map(({ id }) => id);
+      const others = (node) => !ids.includes(node.id) && !kept[node.id];
       const parent = staysOut ? null : frameAt(event, { moving: ids, box: outer, home });
 
       const offset = { x: at.x - start.x, y: at.y - start.y };
@@ -161,7 +176,7 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       if (isFree) {
         const box = round(move(outer, offset.x, offset.y));
         const isSnapping = !event.metaKey && !event.ctrlKey;
-        const snapped = isSnapping ? snap(box, snapTargets(parent, ids), SNAP_PX / stage.zoom) : { x: 0, y: 0, guides };
+        const snapped = isSnapping ? snap(box, snapTargets(parent, [...ids, ...Object.keys(kept)]), SNAP_PX / stage.zoom) : { x: 0, y: 0, guides };
         if (fixed !== "x") offset.x = box.left + snapped.x - outer.left;
         if (fixed !== "y") offset.y = box.top + snapped.y - outer.top;
         guides = snapped.guides.filter(({ axis }) => axis !== fixed);
@@ -171,14 +186,14 @@ const drag = (start, nodes, { staysOut = false } = {}) => {
       if (isFree) {
         drop = compose(base, moveTo(store.tree, moving, places, parent, parent && rectOf(parent.id)));
         setUi({ isDragging: true, guides, slot: null });
-        store.setDraft(drop);
+        store.setDraft(compose(extra, drop));
       } else {
-        store.setDraft(compose(base, moveTo(store.tree, moving, places, null, null, { floats: true })));
-        const siblings = parent.children.filter(({ id }) => !ids.includes(id));
+        store.setDraft(compose(compose(base, extra), moveTo(store.tree, moving, places, null, null, { floats: true })));
+        const siblings = parent.children.filter(others);
         const visible = siblings.filter(({ layer }) => !layer.hidden);
         const slot = slotAt(at, visible.map(({ id }) => rectOf(id)), layoutOf(parent.layer), parent.layer.wrap);
         const index = slot < visible.length ? siblings.indexOf(visible[slot]) : siblings.length;
-        drop = compose(base, moveBetween(moving, boxes, parent, index));
+        drop = compose(base, moveBetween(moving, boxes, { ...parent, children: siblings }, index));
         setUi({ isDragging: true, guides: [], slot: slotLine(parent, visible, slot) });
       }
       store.selection = ids;
@@ -227,9 +242,11 @@ const resizeBy = (start, handle) => {
       let next = resize(outer, handle, x, y, options);
       let guides = [];
       if (isPlaced && !options.keepRatio && !event.metaKey && !event.ctrlKey) {
+        // The side that moves, which is the other one after dragging it past the opposite side
+        const side = (isEnd, isStart, isPast) => (isEnd || isStart ? [isEnd !== isPast ? "end" : "start"] : []);
         const edges = {
-          x: handle.includes("e") ? ["end"] : handle.includes("w") ? ["start"] : [],
-          y: handle.includes("s") ? ["end"] : handle.includes("n") ? ["start"] : [],
+          x: side(handle.includes("e"), handle.includes("w"), Math.abs(x) > width(outer) && !options.fromCenter && x > 0 === handle.includes("w")),
+          y: side(handle.includes("s"), handle.includes("n"), Math.abs(y) > height(outer) && !options.fromCenter && y > 0 === handle.includes("n")),
         };
         const snapped = snap(next, targets, SNAP_PX / stage.zoom, edges);
         ({ guides } = snapped);
@@ -347,13 +364,19 @@ const press = (event, at) => {
     const isSelected = store.selection.includes(label);
     if (keep) store.select(isSelected ? store.selection.filter((id) => id !== label) : [...store.selection, label]);
     else if (!isSelected) store.select([label]);
-    if (isDouble(event)) return { end: () => renameListener(label) };
     const nodes = store.selected.filter((node) => canMove(node) && !node.parent);
-    return nodes.length > 0 ? drag(at, nodes, { staysOut: true }) : {};
+    const dragging = nodes.length > 0 ? drag(at, nodes, { staysOut: true }) : {};
+    return isDouble(event) ? { ...dragging, end: endOr(dragging, () => renameListener(label)) } : dragging;
   }
 
-  if (isDouble(event) && !keep) return { end: () => openDeeper(event) };
+  const started = pressOn(event, at, { isTouch, keep });
+  return isDouble(event) && !keep ? { ...started, end: endOr(started, () => openDeeper(event)) } : started;
+};
 
+// Ends a drag as usual, but without one it does something else.
+const endOr = ({ end }, action) => (event, at, wasDragged) => (wasDragged ? end?.(event, at, true) : action());
+
+const pressOn = (event, at, { isTouch, keep }) => {
   const hit = hitAt(event);
   const isDeep = event.metaKey || event.ctrlKey;
   const picked = pickFrom(hit, isDeep);
@@ -525,10 +548,13 @@ const setSpace = (isDown) => {
   spaceIsDown = isDown;
   stage.element.classList.toggle("can-pan", isDown);
 };
-export const isTypingIn = (target) => Boolean(target?.closest?.("input, textarea, select, [contenteditable]"));
+export const isTypingIn = (target) =>
+  Boolean(target?.closest?.("input:not([type=range], [type=checkbox], [type=color]), textarea, [contenteditable]"));
+// Buttons, sliders and such have their own use for keys like the space bar and the arrows.
+export const isControl = (target) => Boolean(target?.closest?.("input, textarea, select, button, a, summary, [contenteditable]"));
 
 addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !isTypingIn(event.target) && !event.target.closest?.("button, a, summary")) {
+  if (event.code === "Space" && !isControl(event.target)) {
     event.preventDefault();
     setSpace(true);
   }

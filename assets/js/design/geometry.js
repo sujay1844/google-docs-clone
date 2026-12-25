@@ -58,14 +58,16 @@ export const snap = (box, others, distance, edges = { x: ["start", "middle", "en
   return result;
 };
 
-// The rectangle after dragging `handle`, such as "e" or "nw", by x and y.
+// The rectangle after dragging `handle`, such as "e" or "nw", by x and y. Past the other
+// side, it's turned over.
 export const resize = (box, handle, x, y, { keepRatio = false, fromCenter = false } = {}) => {
   const [w, h] = [width(box), height(box)];
   const horizontal = handle.includes("e") ? 1 : handle.includes("w") ? -1 : 0;
   const vertical = handle.includes("s") ? 1 : handle.includes("n") ? -1 : 0;
   const factor = fromCenter ? 2 : 1;
-  let newWidth = Math.max(1, w + horizontal * x * factor);
-  let newHeight = Math.max(1, h + vertical * y * factor);
+  const [draggedX, draggedY] = [w + horizontal * x * factor, h + vertical * y * factor];
+  let newWidth = Math.max(1, Math.abs(draggedX));
+  let newHeight = Math.max(1, Math.abs(draggedY));
   if (keepRatio && w > 0 && h > 0) {
     const scales = [horizontal && newWidth / w, vertical && newHeight / h].filter(Boolean);
     const scale = scales.reduce((a, b) => (Math.abs(b - 1) > Math.abs(a - 1) ? b : a));
@@ -73,11 +75,17 @@ export const resize = (box, handle, x, y, { keepRatio = false, fromCenter = fals
     newHeight = Math.max(1, h * scale);
   }
   // The side that isn't dragged stays where it is.
-  const place = (low, high, size, direction) => {
+  const place = (low, high, size, direction, isTurned) => {
     if (fromCenter || direction === 0) return size === high - low ? low : middle(low, high) - size / 2;
-    return direction > 0 ? low : high - size;
+    if (direction > 0) return isTurned ? low - size : low;
+    return isTurned ? high : high - size;
   };
-  return rect(place(box.left, box.right, newWidth, horizontal), place(box.top, box.bottom, newHeight, vertical), newWidth, newHeight);
+  return rect(
+    place(box.left, box.right, newWidth, horizontal, draggedX < 0),
+    place(box.top, box.bottom, newHeight, vertical, draggedY < 0),
+    newWidth,
+    newHeight,
+  );
 };
 
 // Which place a point is at between the boxes in a row, column or grid.

@@ -2,7 +2,7 @@ import { actions } from "./actions.js";
 import { rectOf, setUi, store, ui, view, watchUi } from "./canvas.js";
 import { compose } from "./change.js";
 import { h, icon } from "./dom.js";
-import { canHold, canMove, highest, inTreeOrder, moveBetween, moveTo, nameOf, setValues, wouldLoop } from "./edits.js";
+import { canGoIn, canHold, canMove, highest, inTreeOrder, moveBetween, moveTo, nameOf, setValues } from "./edits.js";
 import { rect } from "./geometry.js";
 import { onRename } from "./pointer.js";
 import { isFlow, layoutOf } from "./style.js";
@@ -113,8 +113,8 @@ const createRow = (node) => {
 };
 
 const render = () => {
-  const selection = store.selection.join();
-  // Shows where the selected layers are.
+  const selection = store.selected.map(({ id, parent }) => `${parent?.id} ${id}`).join();
+  // Shows where the selected layers are, also after they went somewhere else.
   if (selection !== lastSelection) {
     lastSelection = selection;
     store.selected.forEach((node) => ancestors(node).forEach(({ id }) => open.add(id)));
@@ -133,7 +133,9 @@ const render = () => {
     let row = rows.get(id);
     if (row?.state !== state) {
       const element = createRow(node);
+      const isFocused = row?.element === document.activeElement;
       row?.element.replaceWith(element);
+      if (isFocused) element.focus({ preventScroll: true });
       row = { element, state };
       rows.set(id, row);
     }
@@ -194,9 +196,6 @@ const dropAt = (event, nodes) => {
   return { row, where: isAfter ? "after" : "before", parent, index };
 };
 
-const isAllowed = ({ parent }, nodes) =>
-  !nodes.some((node) => (node.of && wouldLoop(store.tree, node.of, parent)) || (node.layer.part && parent && wouldLoop(store.tree, node.id, parent)));
-
 const finishDrop = (nodes, { parent, index }) => {
   const siblings = parent?.children ?? store.tree.roots;
   const at = index ?? siblings.filter((node) => !nodes.includes(node)).length;
@@ -223,7 +222,6 @@ list.addEventListener("pointerdown", (event) => {
   const { row: id } = row.dataset;
   press = { id, event, isDragged: false, wasSelected: store.selection.includes(id) };
   if (!press.wasSelected || event.shiftKey || event.metaKey || event.ctrlKey) choose(id, event);
-  if (event.pointerType !== "touch") list.setPointerCapture(event.pointerId);
 });
 list.addEventListener("pointermove", (event) => {
   if (!press) {
@@ -232,10 +230,11 @@ list.addEventListener("pointermove", (event) => {
   }
   if (!ui.canEdit || event.pointerType === "touch") return;
   if (!press.isDragged && Math.abs(event.clientY - press.event.clientY) < 4) return;
+  if (!press.isDragged) list.setPointerCapture(event.pointerId);
   press.isDragged = true;
   const nodes = inTreeOrder(store.tree, highest(store.selected)).filter(canMove);
   const next = nodes.length > 0 ? dropAt(event, nodes) : null;
-  showDrop(next && isAllowed(next, nodes) ? next : null);
+  showDrop(next && canGoIn(store.tree, nodes, next.parent) ? next : null);
 });
 list.addEventListener("pointerup", (event) => {
   if (!press) return;

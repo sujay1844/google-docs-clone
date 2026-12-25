@@ -1,0 +1,26 @@
+<header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 bg-slate-50 px-3 py-2 md:px-4">
+  <a
+    href={~p"/document/#{@id}"}
+    class="rounded-md px-2 py-1.5 font-medium text-blue-700 hover:bg-slate-200"
+  >
+    <span aria-hidden="true">←</span> Back to editing
+  </a>
+  <h1 class="min-w-0 flex-1 truncate text-lg font-medium">
+    History of {@title}
+  </h1>
+  <.form
+    for={%{}}
+    action={~p"/document/#{@id}/restore"}
+    id="restore"
+    hidden
+  >
+    <input type="hidden" name="revision" />
+    <input type="hidden" name="name" />
+    <button class="cursor-pointer rounded-full bg-blue-600 px-4 py-1.5 font-medium text-white hover:bg-blue-700">
+      Restore this version
+    </button>
+  </.form>
+  <p :if={@history.operations != []} id="latest" class="text-sm text-slate-600">
+    This is the latest version. Pick an older one from the list, or drag the bar below.
+  </p>
+</header>

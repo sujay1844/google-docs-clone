@@ -66,8 +66,7 @@ defmodule GoogleDocsCloneWeb.DocumentController do
       {:ok, document} = DocumentServer.snapshot(id)
       title = Documents.display_title(document)
 
-      render(conn, :history,
-        kind: document.kind,
+      render(conn, if(document.kind == "design", do: :design_history, else: :history),
         page_title: "History of #{title}",
         id: id,
         title: title,

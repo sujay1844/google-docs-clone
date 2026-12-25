@@ -132,6 +132,13 @@ html:has(#design) {
   @apply cursor-nesw-resize;
 }
 
+/* In the version history, who made a change */
+.by {
+  @apply rounded-t px-1.5 py-0.5 text-xs whitespace-nowrap text-white;
+  margin-top: -1.25rem;
+  background-color: var(--color);
+}
+
 /* The arrow points to the place, and the name is next to it. */
 .cursor {
   @apply z-10 rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap text-white;

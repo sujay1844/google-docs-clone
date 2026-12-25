@@ -221,6 +221,13 @@ export const wouldLoop = (tree, partId, parent) => {
   const used = uses(partId);
   return above.some(({ id }) => used.has(id));
 };
+export const canGoIn = (tree, nodes, parent) =>
+  !nodes
+    .flatMap((node) => [node, ...allInside(node)])
+    .some((node) => (node.of || node.layer.part) && wouldLoop(tree, node.of ?? node.id, parent));
+// The parts that copies use, see `toCopy`.
+export const partsIn = (copies) =>
+  copies.flatMap(({ instance, children = [] }) => [...(instance ? [instance.of] : []), ...partsIn(children)]);
 
 /// Frames around layers
 

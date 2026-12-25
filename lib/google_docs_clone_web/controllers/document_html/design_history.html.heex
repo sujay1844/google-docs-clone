@@ -1,0 +1,22 @@
+<div id="design" class="fixed inset-0 grid grid-rows-[auto_minmax(0,1fr)_auto]">
+  <.history_header {assigns} />
+
+  <div class="grid min-h-0 max-md:grid-rows-[minmax(0,1fr)_minmax(0,30%)] md:grid-cols-[minmax(0,1fr)_18rem]">
+    <main id="stage" aria-label="Canvas" class="stage" data-tool="hand">
+      <div id="world"></div>
+      <div id="overlay"></div>
+    </main>
+    <aside aria-label="Versions" class="overflow-y-auto border-s border-slate-200 bg-slate-50 p-3 text-sm">
+      <p :if={@history.operations == []} class="px-2 text-slate-600">
+        Nobody has edited this yet. Once someone does, you can see every version here and go back to any of them.
+      </p>
+      <ul id="sessions" class="grid gap-1"></ul>
+    </aside>
+  </div>
+
+  <.history_player history={@history} />
+</div>
+
+<link rel="stylesheet" href={~p"/assets/fonts.css"} />
+<script phx-track-static type="module" src={~p"/assets/design_history.js"}>
+</script>
