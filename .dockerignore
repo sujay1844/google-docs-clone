@@ -8,3 +8,4 @@ assets/node_modules
 priv/static/assets
 *.db
 *.db-*
+docs

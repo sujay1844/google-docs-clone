@@ -4,6 +4,12 @@ Pagejam lets several people write documents and design websites together, and se
 
 https://github.com/user-attachments/assets/0f6df37b-0cc0-4a2a-ab63-b7cb5cd66f0d
 
+| Write a document together | Design a website together |
+| --- | --- |
+| ![A document with the cursors of two other people in it](docs/document.jpg) | ![A design in which one person types, one drags a card and one selects a quote](docs/design.jpg) |
+| **Talk about it in comments** | **Publish it** |
+| ![A comment and a reply on a price, while two other people keep working](docs/comment.jpg) | ![The published website](docs/website.jpg) |
+
 - Frontend: The frontend text editor is powered by Quill.js, a powerful, rich text editor. Used here because it provides consistent APIs for obtaining and applying deltas to the document.
 - Backend: The server-side logic is handled by Phoenix, which provides real-time communication via Channels (web-sockets). SQLite is used as a database to store operations on each document.
 
