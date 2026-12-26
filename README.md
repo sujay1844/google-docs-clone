@@ -2,6 +2,8 @@
 
 Pagejam lets several people write documents and design websites together, and see each other's changes as they happen. Markdown works while typing: `# ` starts a heading, `- ` a list, `[] ` a to-do list, `> ` a quote, ` ``` ` a code block, `---` a divider, and `**bold**`, `_italic_`, `~~strikethrough~~` and `` `code` `` format text. Pictures can be pasted, dropped or picked, and are kept in the database with everything else.
 
+https://github.com/user-attachments/assets/0f6df37b-0cc0-4a2a-ab63-b7cb5cd66f0d
+
 - Frontend: The frontend text editor is powered by Quill.js, a powerful, rich text editor. Used here because it provides consistent APIs for obtaining and applying deltas to the document.
 - Backend: The server-side logic is handled by Phoenix, which provides real-time communication via Channels (web-sockets). SQLite is used as a database to store operations on each document.
 
